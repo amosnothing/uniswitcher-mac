@@ -381,6 +381,12 @@ struct ManageAccountsView: View {
                 }
             }
 
+            if !account.isManualConfiguration {
+                CodexPlanBadge(
+                    subscription: model.subscriptionStates[account.id] ?? .idle,
+                    usage: model.usageStates[account.id] ?? .idle
+                )
+            }
             Spacer(minLength: 5)
 
             if account.isManualConfiguration, !model.activeIdentityConfirmed {

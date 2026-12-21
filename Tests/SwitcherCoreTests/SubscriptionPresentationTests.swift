@@ -11,6 +11,20 @@ struct SubscriptionPresentationTests {
     private func day(_ date: Date) -> String { "DAY(\(Int(date.timeIntervalSince1970)))" }
     private func timestamp(_ date: Date) -> String { "TS(\(Int(date.timeIntervalSince1970)))" }
 
+    @Test func planBadgeUsesCurrentDataBeforeCachedPlans() {
+        let usage = WeeklyUsage(remainingPercent: 20, resetsAt: activeUntil, planType: "plus")
+        for (raw, expected) in [("TEAM", "Team"), ("prolite", "Pro 100"), ("pro", "Pro 200"), ("promax", "Pro Max")] {
+            let live = LiveSubscription(
+                activeUntil: activeUntil, planType: raw, isActive: true,
+                willRenew: nil, isDelinquent: nil, fetchedAt: fetchedAt
+            )
+            #expect(SubscriptionPresentation.planLabel(subscription: .loaded(live), usage: .loaded(usage)) == expected)
+            #expect(SubscriptionPresentation.planLabel(subscription: .cached(live), usage: .idle) == expected)
+            #expect(SubscriptionPresentation.planLabel(subscription: .stale(live, "offline"), usage: .loaded(usage)) == "Plus")
+        }
+        #expect(SubscriptionPresentation.planLabel(subscription: .idle, usage: .idle) == nil)
+    }
+
     @Test func idlePendingWithoutHistoricalSnapshot() {
         let presentation = SubscriptionPresentation(state: .idle, historical: nil)
         #expect(presentation.primary == .pending)

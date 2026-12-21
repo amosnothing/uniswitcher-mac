@@ -202,6 +202,7 @@ public struct WeeklyUsage: Codable, Equatable, Sendable {
     public let fiveHourRemainingPercent: Int?
     public let fiveHourResetsAt: Date?
     public let resetCreditsRemaining: Int?
+    public let planType: String?
     public let resetCredits: [BankedResetCredit]?
 
     public init(
@@ -210,7 +211,8 @@ public struct WeeklyUsage: Codable, Equatable, Sendable {
         fiveHourRemainingPercent: Int? = nil,
         fiveHourResetsAt: Date? = nil,
         resetCreditsRemaining: Int? = nil,
-        resetCredits: [BankedResetCredit]? = nil
+        resetCredits: [BankedResetCredit]? = nil,
+        planType: String? = nil
     ) {
         self.remainingPercent = remainingPercent
         self.resetsAt = resetsAt
@@ -218,6 +220,7 @@ public struct WeeklyUsage: Codable, Equatable, Sendable {
         self.fiveHourResetsAt = fiveHourResetsAt
         self.resetCreditsRemaining = resetCreditsRemaining
         self.resetCredits = resetCredits
+        self.planType = planType
     }
 }
 

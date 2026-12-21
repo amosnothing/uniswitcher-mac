@@ -92,6 +92,32 @@ public struct SubscriptionPresentation: Encodable, Equatable, Sendable {
         historicalLastChecked = historical?.lastChecked
     }
 
+    public static func planLabel(subscription: LiveSubscriptionState, usage: UsageViewState) -> String? {
+        if case let .loaded(live) = subscription, let label = planName(live.planType) {
+            return label
+        }
+        if case let .loaded(current) = usage, let label = planName(current.planType) {
+            return label
+        }
+        return planName(subscription.displayedSubscription?.planType) ?? planName(usage.displayedUsage?.planType)
+    }
+
+    private static func planName(_ value: String?) -> String? {
+        switch value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "free": "Free"
+        case "go": "Go"
+        case "plus": "Plus"
+        case "team": "Team"
+        case "business": "Business"
+        case "enterprise": "Enterprise"
+        case "edu", "education": "Edu"
+        case "prolite", "pro100", "pro_100": "Pro 100"
+        case "pro", "pro200", "pro_200": "Pro 200"
+        case "promax": "Pro Max"
+        default: nil
+        }
+    }
+
     public func needsUpdate(at now: Date) -> Bool {
         requiresUpdateImmediately || (staleAfter.map { now >= $0 } ?? false)
     }

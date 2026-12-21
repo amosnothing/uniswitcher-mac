@@ -1,6 +1,22 @@
 import SwiftUI
 import SwitcherCore
 
+struct CodexPlanBadge: View {
+    let subscription: LiveSubscriptionState
+    let usage: UsageViewState
+
+    var body: some View {
+        if let label = SubscriptionPresentation.planLabel(subscription: subscription, usage: usage) {
+            Text(verbatim: label)
+                .font(.system(size: 9, weight: .semibold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(Color.primary.opacity(0.07), in: Capsule())
+                .fixedSize()
+        }
+    }
+}
+
 struct AccountRow: View {
     private static let isoDayFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -56,6 +72,9 @@ struct AccountRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .help(title)
+                    if !account.isManualConfiguration {
+                        CodexPlanBadge(subscription: subscriptionState, usage: usageState)
+                    }
                     if isActive {
                         Label(text("current_account"), systemImage: "checkmark.circle.fill")
                             .font(.system(size: 9, weight: .semibold))

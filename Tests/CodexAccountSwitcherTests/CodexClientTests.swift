@@ -19,14 +19,16 @@ struct CodexClientTests {
             *rateLimits*)
               reads=$((reads + 1))
               id=$(printf '%s' "$line" | /usr/bin/sed -E 's/.*"id":([0-9]+).*/\1/')
-              printf '{"id":%s,"result":{"rateLimits":{"secondary":{"usedPercent":%s,"windowDurationMins":10080,"resetsAt":2000000000}}}}\n' "$id" "$reads"
+              printf '{"id":%s,"result":{"rateLimits":{"planType":"prolite","secondary":{"usedPercent":%s,"windowDurationMins":10080,"resetsAt":2000000000}}}}\n' "$id" "$reads"
               ;;
           esac
         done
         """#)
         defer { fixture.remove() }
         let client = CodexClient(locator: .init(explicitURL: fixture.executable), requestTimeout: .seconds(2))
-        #expect(try await client.readWeeklyUsage(profileHome: fixture.root).remainingPercent == 99)
+        let first = try await client.readWeeklyUsage(profileHome: fixture.root)
+        #expect(first.remainingPercent == 99)
+        #expect(first.planType == "prolite")
         #expect(try await client.readWeeklyUsage(profileHome: fixture.root).remainingPercent == 98)
         let launches = fixture.root.appendingPathComponent("launches")
         #expect(try String(contentsOf: launches, encoding: .utf8).split(separator: "\n").count == 1)
