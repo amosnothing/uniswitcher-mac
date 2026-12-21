@@ -4,6 +4,17 @@ import Testing
 
 
 struct WeeklyUsageNormalizerTests {
+    @Test func treatsExpiredWindowsAsFullyAvailable() throws {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let usage = try WeeklyUsageNormalizer.normalize([
+            RateLimitWindow(usedPercent: 100, windowDurationMins: 300, resetsAt: 900),
+            RateLimitWindow(usedPercent: 16, windowDurationMins: 10_080, resetsAt: 1_100),
+        ], now: now)
+
+        #expect(usage.fiveHourRemainingPercent == 100)
+        #expect(usage.remainingPercent == 84)
+    }
+
     @Test func clampsExtremePercentagesBeforeIntegerConversion() throws {
         for (used, expected) in [(1e100, 0), (-1e100, 100)] {
             let usage = try WeeklyUsageNormalizer.normalize([

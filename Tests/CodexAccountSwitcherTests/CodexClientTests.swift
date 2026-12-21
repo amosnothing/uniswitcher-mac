@@ -87,7 +87,7 @@ struct CodexClientTests {
           case "$line" in
             *initialized*) ;;
             *initialize*) printf '%s\n' '{"id":0,"result":{}}' ;;
-            *rateLimits*) printf '%s\n' '{"id":1,"result":{"rateLimitResetCredits":{"availableCount":2},"rateLimits":{"secondary":{"usedPercent":50,"windowDurationMins":10080,"resetsAt":100}},"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":100},"secondary":{"usedPercent":20,"windowDurationMins":10080,"resetsAt":100}},"other-product":{"primary":{"usedPercent":99,"windowDurationMins":300,"resetsAt":100},"secondary":{"usedPercent":95,"windowDurationMins":11520,"resetsAt":100}}}}}' ;;
+            *rateLimits*) printf '%s\n' '{"id":1,"result":{"rateLimitResetCredits":{"availableCount":2},"rateLimits":{"secondary":{"usedPercent":50,"windowDurationMins":10080,"resetsAt":4000000000}},"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":4000000000},"secondary":{"usedPercent":20,"windowDurationMins":10080,"resetsAt":4000000000}},"other-product":{"primary":{"usedPercent":99,"windowDurationMins":300,"resetsAt":4000000000},"secondary":{"usedPercent":95,"windowDurationMins":11520,"resetsAt":4000000000}}}}}' ;;
           esac
         done
         """#)
@@ -120,7 +120,7 @@ struct CodexClientTests {
           case "$line" in
             *initialized*) ;;
             *initialize*) printf '%s\n' '{"id":0,"result":{}}' ;;
-            *rateLimits*) printf '%s\n' '{"id":1,"result":{"rateLimits":{"secondary":{"usedPercent":20,"windowDurationMins":10080,"resetsAt":100}}}}' ;;
+            *rateLimits*) printf '%s\n' '{"id":1,"result":{"rateLimits":{"secondary":{"usedPercent":20,"windowDurationMins":10080,"resetsAt":4000000000}}}}' ;;
           esac
         done
         """#)
@@ -245,7 +245,7 @@ struct CodexClientTests {
               ;;
             *rateLimits*)
               test "$state" -eq 2 || exit 12
-              printf '%s\n' '{"id":1,"result":{"rateLimitResetCredits":{"availableCount":0},"rateLimits":{"primary":{"usedPercent":80,"windowDurationMins":300,"resetsAt":100},"secondary":{"usedPercent":58,"windowDurationMins":10080,"resetsAt":1750000000}}}}'
+              printf '%s\n' '{"id":1,"result":{"rateLimitResetCredits":{"availableCount":0},"rateLimits":{"primary":{"usedPercent":80,"windowDurationMins":300,"resetsAt":4000000000},"secondary":{"usedPercent":58,"windowDurationMins":10080,"resetsAt":4000000000}}}}'
               ;;
           esac
         done
@@ -258,9 +258,9 @@ struct CodexClientTests {
 
         let usage = try await client.readWeeklyUsage(profileHome: fixture.root)
         #expect(usage.remainingPercent == 42)
-        #expect(usage.resetsAt == Date(timeIntervalSince1970: 1_750_000_000))
+        #expect(usage.resetsAt == Date(timeIntervalSince1970: 4_000_000_000))
         #expect(usage.fiveHourRemainingPercent == 20)
-        #expect(usage.fiveHourResetsAt == Date(timeIntervalSince1970: 100))
+        #expect(usage.fiveHourResetsAt == Date(timeIntervalSince1970: 4_000_000_000))
         #expect(usage.resetCreditsRemaining == 0)
     }
 

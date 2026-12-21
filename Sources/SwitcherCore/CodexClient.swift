@@ -919,7 +919,8 @@ public struct CodexClient: AccountClient {
             [bucket?["primary"], bucket?["secondary"]].compactMap(parseWindow),
             resetCreditsRemaining: availableCount.flatMap { $0 >= 0 ? $0 : nil },
             resetCredits: credits,
-            planType: bucket?["planType"]?.stringValue ?? result["rateLimits"]?["planType"]?.stringValue
+            planType: bucket?["planType"]?.stringValue ?? result["rateLimits"]?["planType"]?.stringValue,
+            now: Date()
         )
     }
 

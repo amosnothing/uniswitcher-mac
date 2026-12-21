@@ -21,7 +21,8 @@ public enum WeeklyUsageNormalizer {
     public static func normalize(
         _ windows: [RateLimitWindow], resetCreditsRemaining: Int? = nil,
         resetCredits: [BankedResetCredit]? = nil,
-        planType: String? = nil
+        planType: String? = nil,
+        now: Date? = nil
     ) throws -> WeeklyUsage {
         guard let weekly = windows
             .filter({ minimumWeeklyMinutes...maximumWeeklyMinutes ~= $0.windowDurationMins })
@@ -33,9 +34,9 @@ public enum WeeklyUsageNormalizer {
         let fiveHour = windows.first { $0.windowDurationMins == fiveHourMinutes }
 
         return WeeklyUsage(
-            remainingPercent: remainingPercent(for: weekly),
+            remainingPercent: remainingPercent(for: weekly, now: now),
             resetsAt: Date(timeIntervalSince1970: weekly.resetsAt),
-            fiveHourRemainingPercent: fiveHour.map { remainingPercent(for: $0) },
+            fiveHourRemainingPercent: fiveHour.map { remainingPercent(for: $0, now: now) },
             fiveHourResetsAt: fiveHour.map { Date(timeIntervalSince1970: $0.resetsAt) },
             resetCreditsRemaining: resetCreditsRemaining,
             resetCredits: resetCredits,
@@ -43,7 +44,10 @@ public enum WeeklyUsageNormalizer {
         )
     }
 
-    private static func remainingPercent(for window: RateLimitWindow) -> Int {
-        Int(min(100, max(0, (100 - window.usedPercent).rounded())))
+    private static func remainingPercent(for window: RateLimitWindow, now: Date?) -> Int {
+        if let now, now.timeIntervalSince1970 >= window.resetsAt {
+            return 100
+        }
+        return Int(min(100, max(0, (100 - window.usedPercent).rounded())))
     }
 }
