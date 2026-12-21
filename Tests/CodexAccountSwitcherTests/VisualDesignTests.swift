@@ -91,6 +91,10 @@ struct VisualDesignTests {
             let size = host.sizeThatFits(in: NSSize(width: SwitcherDesign.width, height: .greatestFiniteMagnitude))
             #expect(size.width == 400)
             #expect(size.height > 100 && size.height < 720)
+            if name == "accounts" {
+                // Three dual-quota cards and one API card should fit in a compact popover.
+                #expect(size.height < 500)
+            }
             let window = NSWindow(
                 contentRect: NSRect(origin: .zero, size: size),
                 styleMask: [.borderless], backing: .buffered, defer: false)

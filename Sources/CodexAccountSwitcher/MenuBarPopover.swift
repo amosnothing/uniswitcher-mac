@@ -202,7 +202,7 @@ struct MenuBarPopover: View {
                 }
             }
             .padding(.horizontal, 6)
-            .padding(.vertical, 14)
+            .padding(.vertical, 11)
         }
     }
 
@@ -212,7 +212,7 @@ struct MenuBarPopover: View {
     }
 
     private func accountList(_ accounts: [AccountProfile], now: Date) -> some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             ForEach(accounts) { account in
                 Button {
                     if account.id == model.displayedActiveAccountID && !account.isManualConfiguration {
@@ -237,7 +237,7 @@ struct MenuBarPopover: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 28)
+        .padding(.vertical, 18)
     }
 }
 

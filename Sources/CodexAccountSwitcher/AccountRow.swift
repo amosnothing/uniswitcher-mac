@@ -106,7 +106,7 @@ struct AccountRow: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
         .background(
             rowBackground,
