@@ -214,29 +214,37 @@ struct MenuBarPopover: View {
     private func accountList(_ accounts: [AccountProfile], now: Date) -> some View {
         VStack(spacing: 10) {
             ForEach(accounts) { account in
-                Button {
-                    if account.id == model.displayedActiveAccountID && !account.isManualConfiguration {
-                        NSApp.keyWindow?.close()
-                    } else {
-                        page = .confirmSwitch(account)
+                HStack(spacing: 2) {
+                    if accounts.count > 1 {
+                        AccountDragHandle(id: account.id, title: model.text("drag_to_reorder"))
+                            .disabled(model.isAddingAccount)
                     }
-                } label: {
-                    AccountRow(
-                        account: account,
-                        usageState: model.usageStates[account.id] ?? .idle,
-                        subscription: model.subscriptionSnapshots[account.id],
-                        subscriptionState: model.subscriptionStates[account.id] ?? .idle,
-                        isActive: account.id == model.displayedActiveAccountID,
-                        language: model.settings.language,
-                        showsFiveHourUsage: model.settings.showsFiveHourUsage,
-                        now: now
-                    )
+                    Button {
+                        if account.id == model.displayedActiveAccountID && !account.isManualConfiguration {
+                            NSApp.keyWindow?.close()
+                        } else {
+                            page = .confirmSwitch(account)
+                        }
+                    } label: {
+                        AccountRow(
+                            account: account,
+                            usageState: model.usageStates[account.id] ?? .idle,
+                            subscription: model.subscriptionSnapshots[account.id],
+                            subscriptionState: model.subscriptionStates[account.id] ?? .idle,
+                            isActive: account.id == model.displayedActiveAccountID,
+                            language: model.settings.language,
+                            showsFiveHourUsage: model.settings.showsFiveHourUsage,
+                            now: now
+                        )
+                    }
+                    .buttonStyle(QuietButtonStyle())
                 }
-                .buttonStyle(QuietButtonStyle())
-                .disabled((model.isMutating || model.isRoutingBusy) || updater.isInstalling)
+                .modifier(AccountDropTarget(model: model, targetID: account.id))
+                .disabled(model.isMutating || model.isRoutingBusy || updater.isInstalling)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.leading, accounts.count > 1 ? 4 : 12)
+        .padding(.trailing, 12)
         .padding(.vertical, 18)
     }
 }

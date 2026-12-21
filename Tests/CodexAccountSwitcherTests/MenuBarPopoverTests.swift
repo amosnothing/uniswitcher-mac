@@ -6,6 +6,26 @@ import SwitcherCore
 
 @MainActor
 struct MenuBarPopoverTests {
+    @Test func accountDropOnlyMovesOneKnownAccountAndPreservesSelection() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "account-drop-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = try await makeModel(root: root, accountCount: 3)
+        let ids = model.accounts.map(\.id)
+        let activeID = model.activeAccountID
+        func source(_ items: [String]) -> UUID? {
+            AccountDropTarget.sourceID(for: items, targetID: ids[2], accounts: model.accounts)
+        }
+        #expect(source([]) == nil)
+        #expect(source(["invalid"]) == nil)
+        #expect(source([UUID().uuidString]) == nil)
+        #expect(source([ids[2].uuidString]) == nil)
+        #expect(source([ids[0].uuidString, ids[1].uuidString]) == nil)
+        let dragged = try #require(source([ids[0].uuidString]))
+        await model.moveAccount(id: dragged, to: ids[2])
+        #expect(model.accounts.map(\.id) == [ids[1], ids[2], ids[0]])
+        #expect(model.activeAccountID == activeID)
+    }
+
     @Test func codexDoesNotUseTheChatGPTIcon() {
         #expect(!ClientIcon.usesApplicationIcon(for: .codex, at: URL(filePath: "/Applications/ChatGPT.app")))
         #expect(ClientIcon.usesApplicationIcon(for: .codex, at: URL(filePath: "/Applications/Codex.app")))

@@ -345,13 +345,7 @@ struct ManageAccountsView: View {
         let title = account.inlineTitle
         return HStack(spacing: 9) {
             if model.accounts.count > 1 {
-                Image(systemName: "line.3.horizontal")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20, height: 28)
-                    .contentShape(Rectangle())
-                    .help(model.text("drag_to_reorder"))
-                    .accessibilityLabel(model.text("drag_to_reorder"))
-                    .draggable(account.id.uuidString)
+                AccountDragHandle(id: account.id, title: model.text("drag_to_reorder"))
             }
 
             Text(account.initials)
@@ -454,16 +448,56 @@ struct ManageAccountsView: View {
         .padding(.vertical, 10)
         .frame(minHeight: 52)
         .modifier(SurfaceCard())
-        .contentShape(Rectangle())
-        .dropDestination(for: String.self) { items, _ in
-            guard !(model.isMutating || model.isRoutingBusy), !model.isAddingAccount,
-                let raw = items.first, let sourceID = UUID(uuidString: raw),
-                sourceID != account.id,
-                model.accounts.contains(where: { $0.id == sourceID })
-            else { return false }
-            Task { await model.moveAccount(id: sourceID, to: account.id) }
-            return true
-        }
+        .modifier(AccountDropTarget(model: model, targetID: account.id))
+    }
+}
+
+struct AccountDragHandle: View {
+    let id: UUID
+    let title: String
+
+    var body: some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+            .frame(width: 20, height: 28)
+            .contentShape(Rectangle())
+            .help(title)
+            .accessibilityLabel(title)
+            .draggable(id.uuidString)
+    }
+}
+
+struct AccountDropTarget: ViewModifier {
+    @ObservedObject var model: AppModel
+    let targetID: UUID
+    @Environment(\.isEnabled) private var isEnabled
+    @ViewState private var targeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .overlay {
+                if targeted && isEnabled {
+                    RoundedRectangle(cornerRadius: SwitcherDesign.radius)
+                        .strokeBorder(SwitcherDesign.accent, lineWidth: 2)
+                        .allowsHitTesting(false)
+                }
+            }
+            .dropDestination(for: String.self) { items, _ in
+                guard isEnabled, !model.isMutating, !model.isRoutingBusy, !model.isAddingAccount,
+                    let sourceID = Self.sourceID(for: items, targetID: targetID, accounts: model.accounts)
+                else { return false }
+                Task { await model.moveAccount(id: sourceID, to: targetID) }
+                return true
+            } isTargeted: { targeted = $0 }
+    }
+
+    static func sourceID(for items: [String], targetID: UUID, accounts: [AccountProfile]) -> UUID? {
+        guard items.count == 1, let source = UUID(uuidString: items[0]), source != targetID,
+            accounts.contains(where: { $0.id == source }), accounts.contains(where: { $0.id == targetID })
+        else { return nil }
+        return source
     }
 }
 
