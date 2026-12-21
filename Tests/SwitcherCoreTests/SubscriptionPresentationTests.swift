@@ -67,6 +67,9 @@ struct SubscriptionPresentationTests {
         #expect(!presentation.needsUpdate(at: beforeDeadline))
         let freshPrimary = presentation.primaryText(at: beforeDeadline, language: .english, formatDay: day)
         #expect(freshPrimary == String(format: L10n.string("subscription_live_until", language: .english), day(activeUntil)))
+        let chinese = presentation.primaryText(
+            at: beforeDeadline, language: .simplifiedChinese, formatDay: day)
+        #expect(chinese == "订阅有效至 \(day(activeUntil))")
 
         let freshDetail = presentation.detailText(at: beforeDeadline, language: .english, formatDay: day, formatTimestamp: timestamp)
         #expect(freshDetail.contains(String(format: L10n.string("subscription_live_updated", language: .english), timestamp(fetchedAt))))
