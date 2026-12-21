@@ -23,6 +23,11 @@ struct MenuBarPopoverTests {
         let dragged = try #require(source([ids[0].uuidString]))
         await model.moveAccount(id: dragged, to: ids[2])
         #expect(model.accounts.map(\.id) == [ids[1], ids[2], ids[0]])
+        let movedBack = try #require(AccountDropTarget.sourceID(
+            for: [dragged.uuidString], targetID: ids[1], accounts: model.accounts
+        ))
+        await model.moveAccount(id: movedBack, to: ids[1])
+        #expect(model.accounts.map(\.id) == ids)
         #expect(model.activeAccountID == activeID)
     }
 
