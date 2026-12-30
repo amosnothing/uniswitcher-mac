@@ -82,6 +82,18 @@ struct MenuBarPopoverTests {
         #expect(ClientIcon.bundleIdentifier(for: .claudeCode) == nil)
     }
 
+    @Test func deepSeekUsesTheBundledWhaleWithoutAnApplicationTile() {
+        #expect(ClientIcon.bundleIdentifier(for: .deepSeek) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func clientIconsShareTheSameTileSize(isShortcut: Bool) {
+        for client in SwitcherClientTool.allCases {
+            let host = NSHostingView(rootView: ClientIcon(client: client, isShortcut: isShortcut))
+            #expect(host.fittingSize == NSSize(width: 28, height: 28))
+        }
+    }
+
     @Test func everyClientHasADistinctOfflineIcon() throws {
         var icons = Set<Data>()
         for client in SwitcherClientTool.allCases {

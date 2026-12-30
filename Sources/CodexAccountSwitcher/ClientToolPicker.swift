@@ -5,6 +5,7 @@ import SwitcherCore
 struct ClientIcon: View {
     let client: SwitcherClientTool
     var isShortcut = false
+    @Environment(\.colorScheme) private var colorScheme
 
     private static let shortcutImages = Dictionary(
         uniqueKeysWithValues: SwitcherClientTool.allCases.compactMap { client in
@@ -33,7 +34,7 @@ struct ClientIcon: View {
         switch client {
         case .codex: "com.openai.codex"
         case .claudeCode: nil  // Always use the bundled Claude mark, independent of Claude Desktop.
-        case .deepSeek: "com.deepseek.dsh"
+        case .deepSeek: nil  // Use the same transparent whale as the shortcut.
         case .workBuddy: "com.tencent.workbuddy.mac"
         }
     }
@@ -54,7 +55,14 @@ struct ClientIcon: View {
                 Text(client.displayName).font(.caption2).minimumScaleFactor(0.5)
             }
         }
-        .frame(width: isShortcut ? 20 : 26, height: isShortcut ? 20 : 26)
+        .frame(width: 18, height: 18)
+        .frame(width: 28, height: 28)
+        .background {
+            let tile = RoundedRectangle(cornerRadius: 7, style: .continuous)
+            tile.fill(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.9))
+                .overlay(tile.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.06), radius: 1.5, y: 0.5)
+        }
         .accessibilityHidden(true)
     }
 }
@@ -64,11 +72,10 @@ private struct ClientShortcutStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(width: 28, height: 28)
-            .background {
-                RoundedRectangle(cornerRadius: 7)
-                    .fill(.quaternary)
-                    .opacity(hovering || configuration.isPressed ? 1 : 0)
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.primary.opacity(configuration.isPressed ? 0.11 : hovering ? 0.06 : 0))
+                    .allowsHitTesting(false)
             }
             .contentShape(RoundedRectangle(cornerRadius: 7))
             .onHover { hovering = $0 }
@@ -133,6 +140,8 @@ struct ClientDropdown: View {
 
     @ViewState private var highlighted: SwitcherClientTool?
     @FocusState private var searching: Bool
+    @FocusState private var focusedClient: SwitcherClientTool?
+    @FocusState private var focusedManage: SwitcherClientTool?
 
     static func next(_ current: SwitcherClientTool?, in clients: [SwitcherClientTool], step: Int) -> SwitcherClientTool?
     {
@@ -176,6 +185,7 @@ struct ClientDropdown: View {
                         group("more_clients", more)
                     }
                 }
+                .focusEffectDisabled()
                 .frame(maxHeight: 300)
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -198,6 +208,7 @@ struct ClientDropdown: View {
             Text(model.text(title)).font(.caption).foregroundStyle(.secondary).padding(5)
             ForEach(clients) { client in
                 let count = model.accountCount(for: client)
+                let isFocused = focusedClient == client || highlighted == client
                 HStack(spacing: 2) {
                     Button {
                         select(client, false)
@@ -211,6 +222,7 @@ struct ClientDropdown: View {
                         }
                         .padding(5)
                     }
+                    .focused($focusedClient, equals: client)
                     .accessibilityAddTraits(client == model.selectedClientTool ? .isSelected : [])
                     if count == 0 && canManage {
                         Button {
@@ -218,13 +230,17 @@ struct ClientDropdown: View {
                         } label: {
                             Image(systemName: "plus").frame(width: 28, height: 28)
                         }
+                        .focused($focusedManage, equals: client)
+                        .background(Color.primary.opacity(focusedManage == client ? 0.09 : 0),
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .accessibilityLabel(model.text("manage") + " " + client.displayName)
                         .help(model.text("manage"))
                     }
                 }
                 .buttonStyle(QuietButtonStyle())
                 .background(
-                    Color.primary.opacity(highlighted == client ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 7))
+                    Color.primary.opacity(isFocused ? 0.09 : client == model.selectedClientTool ? 0.06 : 0),
+                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
         }
     }
