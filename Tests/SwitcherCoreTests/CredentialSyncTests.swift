@@ -7,6 +7,7 @@ struct CredentialSyncTests {
         let fixture = try CredentialFixture()
         defer { fixture.clean() }
         try fixture.writeLive("personal", token: "original")
+        _ = try await fixture.store.syncActiveCredential(register: true)
         let client = CredentialClient(pausesPersonal: true)
         let model = AccountController(store: fixture.store, codex: client, switchService: CredentialSwitch(store: fixture.store))
         await model.startBackgroundUsageRefresh(every: .seconds(3600))
@@ -22,6 +23,7 @@ struct CredentialSyncTests {
         let fixture = try CredentialFixture()
         defer { fixture.clean() }
         try fixture.writeLive("personal", token: "original")
+        _ = try await fixture.store.syncActiveCredential(register: true)
         let client = CredentialClient()
         let model = AccountController(store: fixture.store, codex: client, switchService: CredentialSwitch(store: fixture.store))
         await model.start()
@@ -129,7 +131,11 @@ struct CredentialSyncTests {
 
         // Same email, different workspace must leave the personal credential untouched.
         try fixture.writeLive("workspace", token: "other")
-        let registry = try await fixture.store.syncActiveCredential()
+        let pending = try await fixture.store.syncActiveCredential()
+        #expect(pending.activeAccountID == nil)
+        #expect(pending.accounts == [profile])
+        #expect(try Data(contentsOf: saved) == fresh)
+        let registry = try await fixture.store.syncActiveCredential(register: true)
         let workspace = try #require(registry.accounts.first(where: { $0.accountID == "workspace" }))
         #expect(try Data(contentsOf: saved) == fresh)
         #expect(registry.activeAccountID == workspace.id)
@@ -146,7 +152,7 @@ struct CredentialSyncTests {
             accountID: "personal", email: "same@example.test", accessToken: "first-login")
         try credential.write(to: fixture.auth)
 
-        let initial = try await fixture.store.syncActiveCredential()
+        let initial = try await fixture.store.syncActiveCredential(register: true)
         let originalProfile = try #require(initial.accounts.first)
         let originalHome = await fixture.store.profileHome(id: originalProfile.id)
         let originalCredential = try Data(contentsOf: originalHome.appending(path: "auth.json"))
@@ -181,7 +187,7 @@ struct CredentialSyncTests {
             try TestAuthFixture.authJSON(
                 accountID: accountID, email: "same@example.test", accessToken: token)
                 .write(to: fixture.auth, options: .atomic)
-            _ = try await fixture.store.syncActiveCredential()
+            _ = try await fixture.store.syncActiveCredential(register: true)
         }
 
         let registry = try await fixture.store.loadRegistry()
@@ -309,6 +315,10 @@ struct CredentialSyncTests {
         try fixture.writeLive("personal", token: "fresh")
         model.refreshWeeklyUsage()
         await model.waitForWeeklyUsageRefresh()
+        #expect(model.hasUnregisteredLogin)
+        #expect(model.accounts.isEmpty)
+        await model.registerCurrentAccount()
+        await model.waitForWeeklyUsageRefresh()
         let id = try #require(model.activeAccountID)
         #expect(model.accounts.count == 1)
         #expect(model.activeIdentityConfirmed)
@@ -363,7 +373,8 @@ struct CredentialSyncTests {
         await model.waitForWeeklyUsageRefresh()
         #expect(model.activeAccountID == first.id)
         #expect(try CredentialIdentity.read(from: fixture.active)?.accountID == "personal")
-        #expect(model.accounts.count == 2)
+        #expect(model.accounts.count == 1)
+        #expect(!model.hasUnregisteredLogin)
         #expect(model.visibleError == nil)
     }
 

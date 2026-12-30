@@ -198,6 +198,10 @@ struct MenuBarPopoverTests {
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
         let model = AppModel(store: store, codex: LayoutClient(), switchService: LayoutSwitch())
         await model.start()
+        #expect(model.hasUnregisteredLogin)
+        #expect(!model.shouldShowCodexRecovery)
+        await model.registerCurrentAccount()
+        #expect(!model.hasUnregisteredLogin)
         await model.waitForWeeklyUsageRefresh()
         func height() -> CGFloat {
             NSHostingController(rootView: MenuBarPopover(model: model, updater: AppUpdater()))

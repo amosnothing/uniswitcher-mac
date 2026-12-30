@@ -14,7 +14,7 @@ struct ManualConfigurationEditingModelTests {
         let officialAuth = Data(#"{"tokens":{"account_id":"official"}}"#.utf8)
         try officialAuth.write(to: home.appending(path: "auth.json"))
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
-        let browser = try #require(try await store.syncActiveCredential().accounts.first)
+        let browser = try #require(try await store.syncActiveCredential(register: true).accounts.first)
         try await store.addManualConfiguration(name: "API", domain: "example.test", key: "fixture-key")
         let manual = try #require(try await store.loadRegistry().accounts.last)
         try await store.activateTargetCredential(id: manual.id)

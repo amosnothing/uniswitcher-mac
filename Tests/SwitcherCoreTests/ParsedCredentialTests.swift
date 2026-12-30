@@ -56,7 +56,8 @@ struct ParsedCredentialTests {
         }
     }
 
-    @Test func externalLoginDuringSyncSuspensionIsPreserved() async throws {
+    @Test(arguments: [true, false])
+    func externalLoginDuringSyncSuspensionIsPreserved(register: Bool) async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("switcher-sync-suspend-\(UUID())")
         let store = AccountStore(baseURL: root.appendingPathComponent("store"), activeHomeURL: root.appendingPathComponent("active"))
@@ -74,14 +75,14 @@ struct ParsedCredentialTests {
         try await store.addProfile(profileA)
         try v2.write(to: activeAuth)
 
-        let registry = try await store.syncActiveCredential { stoppedHome in
+        let registry = try await store.syncActiveCredential(register: register) { stoppedHome in
             #expect(stoppedHome == homeA)
             try external.write(to: activeAuth, options: .atomic)
         }
 
-        #expect(registry.accounts.count == 2)
-        let externalProfile = try #require(registry.accounts.first { $0.accountID == "workspace-external" })
-        #expect(registry.activeAccountID == externalProfile.id)
+        #expect(registry.accounts.map(\.id) == [profileA.id])
+        #expect(registry.activeAccountID == nil)
+        #expect(await store.unregisteredIdentity?.accountID == "workspace-external")
         #expect(try Data(contentsOf: homeA.appendingPathComponent("auth.json")) == v1)
         #expect(try Data(contentsOf: activeAuth) == external)
     }

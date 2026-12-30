@@ -19,7 +19,7 @@ struct ManualConnectionSelectionTests {
         try official.write(to: auth)
         try originalConfig.write(to: config)
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
-        let browser = try #require(try await store.syncActiveCredential().accounts.first)
+        let browser = try #require(try await store.syncActiveCredential(register: true).accounts.first)
         try await store.cacheWeeklyUsage(WeeklyUsage(remainingPercent: 100, resetsAt: Date(),
             fiveHourRemainingPercent: 100), profileID: browser.id)
         try await store.addManualConfiguration(name: "API", domain: "example.test", key: "key", connectionMode: mode)
@@ -71,7 +71,7 @@ struct ManualConnectionSelectionTests {
         let targetAuth = Data(#"{"tokens":{"account_id":"target"}}"#.utf8)
         try originalAuth.write(to: auth)
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
-        let original = try #require(try await store.syncActiveCredential().accounts.first)
+        let original = try #require(try await store.syncActiveCredential(register: true).accounts.first)
         let target = AccountProfile(id: UUID(), displayName: "Target", email: nil,
                                     accountID: "target", createdAt: Date())
         let targetHome = try await store.createProfileDirectory(id: target.id)
@@ -118,7 +118,7 @@ struct ManualConnectionSelectionTests {
         let originalConfig = Data("model = \"original\"\n".utf8)
         try originalConfig.write(to: config)
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
-        _ = try await store.syncActiveCredential()
+        _ = try await store.syncActiveCredential(register: true)
         try await store.addManualConfiguration(
             name: "API", domain: "old.example.test", key: "old-key", upstreamAPIFormat: .responses,
             connectionMode: mode, compatibleOpenAISessions: compatibility)
@@ -226,7 +226,7 @@ struct ManualConnectionSelectionTests {
         try official.write(to: auth)
         try originalConfig.write(to: config)
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
-        _ = try await store.syncActiveCredential()
+        _ = try await store.syncActiveCredential(register: true)
         try await store.addManualConfiguration(name: "Chat Only", domain: "unsupported.example.test",
             key: "key", upstreamAPIFormat: .responses, connectionMode: .direct)
         let profile = try #require(try await store.loadRegistry().accounts.last)
@@ -259,7 +259,7 @@ struct ManualConnectionSelectionTests {
         let official = Data(#"{"tokens":{"account_id":"official"}}"#.utf8)
         try official.write(to: auth)
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
-        _ = try await store.syncActiveCredential()
+        _ = try await store.syncActiveCredential(register: true)
         try await store.addManualConfiguration(name: "Manual", domain: "example.test", key: "key", connectionMode: mode)
         let profile = try #require(try await store.loadRegistry().accounts.last)
         let desktop = SelectionDesktop()
@@ -302,7 +302,7 @@ struct ManualConnectionSelectionTests {
         let official = Data(#"{"tokens":{"account_id":"official"}}"#.utf8)
         try official.write(to: home.appending(path: "auth.json"))
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
-        _ = try await store.syncActiveCredential()
+        _ = try await store.syncActiveCredential(register: true)
         try await store.addManualConfiguration(name: "Manual", domain: "example.test", key: "key", connectionMode: mode)
         let profile = try #require(try await store.loadRegistry().accounts.last)
         let desktop = SelectionDesktop()
@@ -343,7 +343,7 @@ struct ManualConnectionSelectionTests {
         try official.write(to: auth)
         try originalConfig.write(to: config)
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
-        let browser = try #require(try await store.syncActiveCredential().accounts.first)
+        let browser = try #require(try await store.syncActiveCredential(register: true).accounts.first)
         try await store.addManualConfiguration(name: "Manual", domain: "example.test", key: "key", connectionMode: mode)
         let profile = try #require(try await store.loadRegistry().accounts.last)
         let desktop = SelectionDesktop()

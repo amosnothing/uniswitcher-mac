@@ -52,6 +52,10 @@ open class AccountController {
         willSet { if newValue != visibleError { prepareForMutation() } }
         didSet { if visibleError != oldValue { finishMutation() } }
     }
+    public private(set) var hasUnregisteredLogin = false {
+        willSet { if newValue != hasUnregisteredLogin { prepareForMutation() } }
+        didSet { if hasUnregisteredLogin != oldValue { finishMutation() } }
+    }
     public private(set) var activeIdentityConfirmed = true {
         willSet { if newValue != activeIdentityConfirmed { prepareForMutation() } }
         didSet { if activeIdentityConfirmed != oldValue { finishMutation() } }
@@ -729,7 +733,7 @@ open class AccountController {
         do {
             try await cancelUsageRefresh()
             guard await store.activeCredentialExists() else { throw AccountStoreError.activeCredentialMissing }
-            try await syncActiveIdentity()
+            try await syncActiveIdentity(register: true)
             await refreshSubscriptionSnapshots()
             visibleError = nil
         } catch { reportError(error) }
@@ -994,6 +998,7 @@ open class AccountController {
         let validIDs = Set(registry.accounts.map(\.id))
         accounts = registry.accounts
         activeAccountID = registry.activeAccountID
+        if activeAccountID != nil { hasUnregisteredLogin = false }
         usageStates = usageStates.filter { validIDs.contains($0.key) }
         subscriptionStates = subscriptionStates.filter { validIDs.contains($0.key) }
         subscriptionSnapshots = subscriptionSnapshots.filter { validIDs.contains($0.key) }
@@ -1008,14 +1013,16 @@ open class AccountController {
         usageStates = updated
     }
 
-    private func syncActiveIdentity() async throws {
+    private func syncActiveIdentity(register: Bool = false) async throws {
         do {
-            let registry = try await store.syncActiveCredential(beforeUpdatingProfile: { [codex] home in
+            let registry = try await store.syncActiveCredential(register: register, beforeUpdatingProfile: { [codex] home in
                 try await codex.stopUsageSession(profileHome: home)
             })
+            let unregistered = await store.unregisteredIdentity != nil
             withBatchedUpdates {
                 apply(registry)
-                activeIdentityConfirmed = activeAccountID != nil || accounts.isEmpty
+                hasUnregisteredLogin = unregistered
+                activeIdentityConfirmed = !unregistered && (activeAccountID != nil || accounts.isEmpty)
             }
         } catch {
             let manualWasActive = accounts.first(where: { $0.id == activeAccountID })?.isManualConfiguration == true
@@ -1023,6 +1030,7 @@ open class AccountController {
                let onManualConfigurationFailure, await onManualConfigurationFailure() { return }
             withBatchedUpdates {
                 activeAccountID = nil
+                hasUnregisteredLogin = false
                 activeIdentityConfirmed = false
             }
             throw error

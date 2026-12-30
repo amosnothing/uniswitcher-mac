@@ -11,6 +11,7 @@ struct BackgroundPollingAndSettingsTests {
         let fixture = try PollingFixture()
         defer { fixture.clean() }
         try fixture.writeActiveCredential()
+        _ = try await fixture.store.syncActiveCredential(register: true)
 
         await fixture.client.blockNextRead()
         await fixture.model.start()
@@ -79,6 +80,7 @@ struct BackgroundPollingAndSettingsTests {
             fixture.clean()
         }
         try fixture.writeActiveCredential()
+        _ = try await fixture.store.syncActiveCredential(register: true)
 
         // Enable auto-reset first, then put the 10-minute checkpoint ~2s ahead so setup finishes before the deadline.
         await fixture.model.start()

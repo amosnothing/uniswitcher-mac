@@ -13,6 +13,7 @@ struct LocalRoutingCoordinatorTests {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         try Data(#"{"tokens":{"account_id":"official"}}"#.utf8).write(to: home.appending(path: "auth.json"))
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
+        _ = try await store.syncActiveCredential(register: true)
         try await store.addManualConfiguration(name: "Gateway", domain: "example.test", key: "key")
         let router = LocalRoutingCoordinator(store: store, manualConfigurationClient: RoutingValidationFixture())
         let model = AppModel(store: store, codex: RoutingModelClient(), switchService: RejectDirectSwitch(), routing: router)

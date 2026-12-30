@@ -237,7 +237,7 @@ private struct ValidationFixture {
         try originalAuth.write(to: active.appending(path: "auth.json"))
         try originalConfig.write(to: active.appending(path: "config.toml"))
         store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: active)
-        browser = try #require(try await store.syncActiveCredential().accounts.first)
+        browser = try #require(try await store.syncActiveCredential(register: true).accounts.first)
     }
 
     func clean() { try? FileManager.default.removeItem(at: root) }

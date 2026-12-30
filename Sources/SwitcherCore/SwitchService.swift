@@ -31,6 +31,7 @@ public struct SwitchService: SwitchServicing {
         let target: AccountProfile
         let originalActiveID: UUID?
         let originalProfile: AccountProfile?
+        var unsavedLogin: AccountStore?
         do {
             target = try await store.profile(id: targetID)
         } catch {
@@ -46,8 +47,11 @@ public struct SwitchService: SwitchServicing {
                 }
                 originalProfile = profile
             } else {
-                guard await !store.activeCredentialExists() else {
-                    throw AccountStoreError.activeProfileMissing
+                if await store.activeCredentialExists() {
+                    guard let local = store as? AccountStore, await local.unregisteredIdentity != nil else {
+                        throw AccountStoreError.activeProfileMissing
+                    }
+                    unsavedLogin = local
                 }
                 originalProfile = nil
             }
@@ -68,15 +72,21 @@ public struct SwitchService: SwitchServicing {
                     throw AccountStoreError.activeCredentialMismatch
                 }
                 try await store.saveCurrentCredential()
-            } else if await store.activeCredentialExists() {
+            } else if unsavedLogin == nil, await store.activeCredentialExists() {
                 throw AccountStoreError.activeCredentialMismatch
             }
         } catch {
             throw OperationError.stage(.saveCurrentCredential, error)
         }
 
+        let restoreUnsaved: (@Sendable () async throws -> Void)?
         do {
-            try await store.activateTargetCredential(id: targetID)
+            if let unsavedLogin {
+                restoreUnsaved = try await unsavedLogin.replaceUnregisteredLogin(with: targetID)
+            } else {
+                restoreUnsaved = nil
+                try await store.activateTargetCredential(id: targetID)
+            }
         } catch {
             throw OperationError.stage(.activateTargetCredential, error)
         }
@@ -88,7 +98,7 @@ public struct SwitchService: SwitchServicing {
             }
         } catch {
             throw await restoringOriginalCredential(
-                originalActiveID: originalActiveID,
+                originalActiveID: originalActiveID, restoreUnsaved: restoreUnsaved,
                 failedStage: .verifyTargetIdentity,
                 originalError: error
             )
@@ -98,7 +108,7 @@ public struct SwitchService: SwitchServicing {
             try await store.commitActiveAccountID(targetID)
         } catch {
             throw await restoringOriginalCredential(
-                originalActiveID: originalActiveID,
+                originalActiveID: originalActiveID, restoreUnsaved: restoreUnsaved,
                 failedStage: .commitActiveAccountID,
                 originalError: error
             )
@@ -112,13 +122,15 @@ public struct SwitchService: SwitchServicing {
     }
 
     private func restoringOriginalCredential(
-        originalActiveID: UUID?,
+        originalActiveID: UUID?, restoreUnsaved: (@Sendable () async throws -> Void)?,
         failedStage: SwitchStage,
         originalError: any Error
     ) async -> OperationError {
         do {
             if let originalActiveID {
                 try await store.restoreActiveCredential(id: originalActiveID)
+            } else if let restoreUnsaved {
+                try await restoreUnsaved()
             } else {
                 try await store.clearActiveCredential()
             }

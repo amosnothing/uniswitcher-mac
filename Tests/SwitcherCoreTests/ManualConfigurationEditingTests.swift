@@ -186,7 +186,7 @@ private struct EditingFixture {
     }
     func addBrowser() async throws -> AccountProfile {
         try TestAuthFixture.authJSON(accountID: "browser", email: "browser@example.test").write(to: auth)
-        return try #require(try await store.syncActiveCredential().accounts.first)
+        return try #require(try await store.syncActiveCredential(register: true).accounts.first)
     }
     func edit(_ id: UUID) async throws {
         try await store.updateManualConfiguration(

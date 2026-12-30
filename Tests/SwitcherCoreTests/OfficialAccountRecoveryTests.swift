@@ -17,7 +17,7 @@ struct OfficialAccountRecoveryTests {
         try original.write(to: home.appending(path: "auth.json"))
         let config = Data("model = \"official-model\"\n".utf8)
         try config.write(to: home.appending(path: "config.toml"))
-        let browser = try #require(try await store.syncActiveCredential().accounts.first)
+        let browser = try #require(try await store.syncActiveCredential(register: true).accounts.first)
         try await store.addManualConfiguration(
             name: "Broken", domain: "example.test", key: "fixture-secret", modelID: "model")
         let manual = try #require(try await store.loadRegistry().accounts.last)
@@ -62,7 +62,7 @@ struct OfficialAccountRecoveryTests {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
         try TestAuthFixture.authJSON(accountID: "official").write(to: home.appending(path: "auth.json"))
-        let browser = try #require(try await store.syncActiveCredential().accounts.first)
+        let browser = try #require(try await store.syncActiveCredential(register: true).accounts.first)
         try await store.addManualConfiguration(
             name: "API", domain: "example.test", key: "fixture-secret", modelID: "model")
         let manual = try #require(try await store.loadRegistry().accounts.last)

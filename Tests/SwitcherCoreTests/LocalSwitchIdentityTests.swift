@@ -17,6 +17,32 @@ struct LocalSwitchIdentityTests {
         #expect(await fixture.desktop.calls == ["close", "open", "close", "open"])
     }
 
+    @Test(arguments: [false, true])
+    func switchFromUnsavedLoginOnlyRegistersTheSavedTarget(invalidTarget: Bool) async throws {
+        let fixture = try LocalSwitchFixture()
+        defer { fixture.remove() }
+        try await fixture.addTarget()
+        let auth = fixture.active.appending(path: "auth.json")
+        let original = try fixture.credential(fixture.original)
+        try original.write(to: auth)
+        let pending = try await fixture.store.syncActiveCredential()
+        #expect(pending.activeAccountID == nil)
+        if invalidTarget {
+            let home = await fixture.store.profileHome(id: fixture.target.id)
+            try Data("invalid".utf8).write(to: home.appending(path: "auth.json"))
+            await #expect(throws: OperationError.self) {
+                try await fixture.service.switchAccount(to: fixture.target.id)
+            }
+            #expect(try Data(contentsOf: auth) == original)
+            #expect(try await fixture.store.loadRegistry().activeAccountID == nil)
+        } else {
+            try await fixture.service.switchAccount(to: fixture.target.id)
+            #expect(try Data(contentsOf: auth) == fixture.credential(fixture.target))
+            #expect(try await fixture.store.loadRegistry().activeAccountID == fixture.target.id)
+        }
+        #expect(try await fixture.store.loadRegistry().accounts.map(\.id) == [fixture.target.id])
+    }
+
     @Test func firstActivationUsesTheInstalledCredential() async throws {
         let fixture = try LocalSwitchFixture()
         defer { fixture.remove() }

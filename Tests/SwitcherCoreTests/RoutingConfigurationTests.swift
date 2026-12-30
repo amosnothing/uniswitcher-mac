@@ -142,7 +142,7 @@ struct RoutingConfigurationTests {
         let officialAuth = try TestAuthFixture.authJSON(accountID: "official", email: "official@example.test")
         if hasOfficialLogin {
             try officialAuth.write(to: fixture.auth)
-            _ = try await fixture.store.syncActiveCredential()
+            _ = try await fixture.store.syncActiveCredential(register: true)
         }
         let manual = try await fixture.add(name: "Legacy", key: "real-key")
         try await fixture.store.activateTargetCredential(id: manual.id)
@@ -189,7 +189,7 @@ struct RoutingConfigurationTests {
         defer { fixture.clean() }
         let directAuth = try TestAuthFixture.authJSON(accountID: "direct", email: "direct@example.test")
         try directAuth.write(to: fixture.auth)
-        _ = try await fixture.store.syncActiveCredential()
+        _ = try await fixture.store.syncActiveCredential(register: true)
         let directConfig = Data("model = \"original-model\"\n".utf8)
         try directConfig.write(to: fixture.config)
         let first = try await fixture.add(name: "One", key: "real-key-one")

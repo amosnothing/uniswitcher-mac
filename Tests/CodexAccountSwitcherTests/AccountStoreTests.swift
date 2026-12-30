@@ -62,7 +62,7 @@ struct AccountStoreTests {
         let profiles = try await prepareSwitchProfiles(fixture)
         let bytes = Data(#"{"tokens":{"account_id":"target-id","refresh_token":"test-only-new"}}"#.utf8)
         try bytes.write(to: fixture.activeHome.appending(path: "auth.json"))
-        _ = try await fixture.store.syncActiveCredential()
+        _ = try await fixture.store.syncActiveCredential(register: true)
         let current = try await fixture.store.loadRegistry()
         #expect(current.accounts.count == 2)
         #expect(current.activeAccountID == profiles.target.id)

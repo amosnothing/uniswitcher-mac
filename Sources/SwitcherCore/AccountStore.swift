@@ -538,7 +538,9 @@ public actor AccountStore: AccountStoring {
         if fileManager.fileExists(atPath: directory.path) { try fileManager.removeItem(at: directory) }
     }
 
-    private func registerActiveIdentity(_ identity: AccountIdentity, credential bytes: Data) throws {
+    private(set) var unregisteredIdentity: AccountIdentity?
+
+    private func syncIdentity(_ identity: AccountIdentity, credential bytes: Data, register: Bool) throws {
         let current = try loadRegistry()
         if identity.accountID?.hasPrefix("api-key:") == true,
            !current.accounts.contains(where: { $0.isManualConfiguration && identity.matches($0) }) {
@@ -552,10 +554,13 @@ public actor AccountStore: AccountStoring {
                 try secureAtomicWrite(bytes, to: destination)
             }
             if current.activeAccountID != profile.id { try commitActiveAccountID(profile.id) }
-        } else {
+        } else if register {
             let candidate = AccountProfile(id: UUID(), displayName: identity.suggestedDisplayName,
                 email: identity.email, accountID: identity.accountID, createdAt: Date(), lastUsedAt: Date())
             try importProfile(candidate, credential: bytes)
+        } else {
+            _ = try clearActiveAccount()
+            unregisteredIdentity = identity
         }
     }
 
@@ -576,7 +581,7 @@ public actor AccountStore: AccountStoring {
         return (bytes, identity)
     }
 
-    private func clearActiveAccountIfMissing() throws -> AccountRegistry {
+    private func clearActiveAccount() throws -> AccountRegistry {
         var current = try loadRegistry()
         if current.activeAccountID != nil {
             current.activeAccountID = nil
@@ -585,28 +590,33 @@ public actor AccountStore: AccountStoring {
         return current
     }
 
-    /// The live login determines the active profile. Identify and save the same credential bytes.
-    public func syncActiveCredential() throws -> AccountRegistry {
+    /// Refresh saved logins automatically. Only an explicit registration may create a profile.
+    public func syncActiveCredential(register: Bool = false) throws -> AccountRegistry {
+        unregisteredIdentity = nil
         if try routingConfigurationIsInstalled() { return try loadRegistry() }
         guard let (bytes, identity) = try readActiveCredential() else {
-            return try clearActiveAccountIfMissing()
+            return try clearActiveAccount()
         }
-        try registerActiveIdentity(identity, credential: bytes)
+        try syncIdentity(identity, credential: bytes, register: register)
         return try loadRegistry()
     }
 
     /// Stop the matching resident reader before replacing its credential. Recheck
     /// the live login after suspension so a newer Desktop login is never lost.
-    public func syncActiveCredential(beforeUpdatingProfile: @Sendable (URL) async throws -> Void) async throws -> AccountRegistry {
+    public func syncActiveCredential(register: Bool = false, beforeUpdatingProfile: @Sendable (URL) async throws -> Void) async throws -> AccountRegistry {
+        unregisteredIdentity = nil
         if try routingConfigurationIsInstalled() { return try loadRegistry() }
+        var allowRegistration = register
         while true {
             let current = try loadRegistry()
             guard let (bytes, identity) = try readActiveCredential() else {
-                return try clearActiveAccountIfMissing()
+                return try clearActiveAccount()
             }
             if let profile = current.accounts.first(where: { identity.matches($0) }) {
                 let home = profileHome(id: profile.id)
                 if !profile.isManualConfiguration, try Data(contentsOf: home.appending(path: "auth.json")) != bytes {
+                    // Consent does not extend to a different login arriving during suspension.
+                    allowRegistration = false
                     try await beforeUpdatingProfile(home)
                     try Task.checkCancellation()
                     guard activeCredentialExists(),
@@ -615,7 +625,7 @@ public actor AccountStore: AccountStoring {
                     guard latest.accounts.first(where: { identity.matches($0) })?.id == profile.id else { continue }
                 }
             }
-            try registerActiveIdentity(identity, credential: bytes)
+            try syncIdentity(identity, credential: bytes, register: allowRegistration)
             return try loadRegistry()
         }
     }
@@ -739,6 +749,17 @@ public actor AccountStore: AccountStoring {
         // An explicit edit may be waiting to replace the running manual key.
         if current.accounts.first(where: { $0.id == activeID })?.isManualConfiguration == true { return }
         try copyCredential(from: source, to: profileHome(id: activeID).appending(path: "auth.json"))
+    }
+
+    // Only replace a login observed during sync. Keep rollback bytes in memory for this switch.
+    func replaceUnregisteredLogin(with id: UUID) throws -> @Sendable () async throws -> Void {
+        guard let expected = unregisteredIdentity, try loadRegistry().activeAccountID == nil,
+              let (bytes, identity) = try readActiveCredential(), identity == expected else {
+            throw AccountStoreError.activeCredentialMismatch
+        }
+        try installCredential(id: id)
+        unregisteredIdentity = nil
+        return { try await self.installFiles(credential: bytes, profile: nil) }
     }
 
     public func activateTargetCredential(id: UUID) throws {

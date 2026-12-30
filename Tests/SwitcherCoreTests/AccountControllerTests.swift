@@ -20,7 +20,7 @@ struct AccountControllerTests {
     @Test func movingAnAccountUpdatesTheListAndPersistsItsOrder() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.model.start()
         let active = try #require(fixture.model.activeAccountID)
         let otherIDs = [UUID(), UUID()]
@@ -52,7 +52,7 @@ struct AccountControllerTests {
     @Test func accountNotePersistsAndClearsWithoutChangingIdentity() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.model.start()
         let original = try #require(fixture.model.accounts.first)
 
@@ -133,12 +133,18 @@ struct AccountControllerTests {
         #expect(try await fixture.store.loadRegistry().activeAccountID == nil)
     }
 
-    @Test func startupImportsCurrentLoginOnce() async throws {
+    @Test func startupWaitsForExplicitRegistration() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
         try fixture.writeActiveCredential()
         await fixture.model.start()
         await fixture.model.start()
+        #expect(fixture.model.accounts.isEmpty)
+        #expect(fixture.model.hasUnregisteredLogin)
+        #expect(fixture.model.activeAccountID == nil)
+        await fixture.model.registerCurrentAccount()
+        await fixture.model.waitForWeeklyUsageRefresh()
+        #expect(!fixture.model.hasUnregisteredLogin)
         #expect(fixture.model.accounts.count == 1)
         #expect(fixture.model.activeAccountID == fixture.model.accounts.first?.id)
         #expect(fixture.model.activeIdentityConfirmed)
@@ -158,6 +164,9 @@ struct AccountControllerTests {
         let credential = Data(#"{"tokens":{"account_id":"different-workspace"}}"#.utf8)
         try credential.write(to: fixture.active.appendingPathComponent("auth.json"))
         await fixture.model.start()
+        #expect(fixture.model.hasUnregisteredLogin)
+        await fixture.model.registerCurrentAccount()
+        await fixture.model.waitForWeeklyUsageRefresh()
         #expect(fixture.model.accounts.count == 1)
         #expect(fixture.model.accounts.first?.accountID == "different-workspace")
         #expect(fixture.model.activeAccountID == fixture.model.accounts.first?.id)
@@ -169,7 +178,7 @@ struct AccountControllerTests {
     @Test func registerUsesLocalIdentityAndPreservesProfileWithoutAnRPC() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.model.start()
         let id = fixture.model.activeAccountID
         await fixture.model.registerCurrentAccount()
@@ -199,7 +208,7 @@ struct AccountControllerTests {
     @Test func refreshKeepsLastGoodUsageWhenTheServerFails() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.model.start()
         fixture.model.refreshWeeklyUsage()
         await fixture.model.waitForWeeklyUsageRefresh()
@@ -246,7 +255,7 @@ struct AccountControllerTests {
     @Test func lowUsageRemindsOnlyAcrossTheThresholdInTheSelectedWindow() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.model.start()
         #expect(fixture.model.settings.lowUsageThreshold == nil)
         await fixture.model.setLanguage(.english)
@@ -295,7 +304,7 @@ struct AccountControllerTests {
     @Test func statusBarUsesSelectedUsageWindow() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.model.start()
         fixture.model.refreshWeeklyUsage()
         await fixture.model.waitForWeeklyUsageRefresh()
@@ -307,7 +316,7 @@ struct AccountControllerTests {
     @Test func manualResetUsesOneCreditAndRefreshesCurrentAccountUsage() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.client.setFiveHourRemaining(0)
         await fixture.client.setResetExpiry(Date().addingTimeInterval(3600))
         await fixture.model.start()
@@ -328,7 +337,7 @@ struct AccountControllerTests {
     @Test func manualResetRechecksUsageAndCurrentLoginBeforeSpending() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.client.setFiveHourRemaining(0)
         await fixture.client.setResetExpiry(Date().addingTimeInterval(3600))
         await fixture.model.start()
@@ -352,7 +361,7 @@ struct AccountControllerTests {
     @Test func manualResetRetryReusesTheIdempotencyKeyAfterAnUncertainResult() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.client.setFiveHourRemaining(0)
         await fixture.client.setResetExpiry(Date().addingTimeInterval(3600))
         await fixture.client.failReset()
@@ -370,7 +379,7 @@ struct AccountControllerTests {
     @Test func autoResetConsumesBeforeOrdinaryPollAndStopsWhenDisabled() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.model.stopBackgroundUsageRefresh(); fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.client.setResetExpiry(Date().addingTimeInterval(602))
         await fixture.model.startBackgroundUsageRefresh(every: .seconds(3600))
         await fixture.model.waitForWeeklyUsageRefresh()
@@ -407,7 +416,7 @@ struct AccountControllerTests {
     @Test func resetFailurePreservesOriginalErrorAndNeverRetriesAfterRestart() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.client.setResetExpiry(Date().addingTimeInterval(590))
         await fixture.client.failReset()
         await fixture.model.start()
@@ -429,7 +438,7 @@ struct AccountControllerTests {
     func allSavedAccountsConsumeWithoutChangingTheActiveLogin(hasActiveLogin: Bool) async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        if hasActiveLogin { try fixture.writeActiveCredential() }
+        if hasActiveLogin { try await fixture.prepareSavedLogin() }
         for index in 1...2 {
             let profile = AccountProfile(id: UUID(), displayName: "Saved \(index)", email: "saved\(index)@example.test",
                 accountID: "saved-\(index)", createdAt: Date())
@@ -453,7 +462,7 @@ struct AccountControllerTests {
     @Test func successfulReplyWithoutConsumptionIsLoggedAsVerificationFailure() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.client.setResetExpiry(Date().addingTimeInterval(590))
         await fixture.client.doNotConfirmConsumption()
         await fixture.model.start()
@@ -473,7 +482,7 @@ struct AccountControllerTests {
     @Test func activeProfileCannotBeRemoved() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.model.start()
         let id = try #require(fixture.model.activeAccountID)
         await fixture.model.removeAccount(id: id)
@@ -484,7 +493,7 @@ struct AccountControllerTests {
     @Test func snapshotContainsPresentationButNoCredentialContents() async throws {
         let fixture = try ControllerFixture()
         defer { fixture.clean() }
-        try fixture.writeActiveCredential()
+        try await fixture.prepareSavedLogin()
         await fixture.model.start()
         let data = try JSONEncoder().encode(fixture.model.snapshot(includeStrings: true))
         let json = String(decoding: data, as: UTF8.self)
@@ -608,6 +617,10 @@ private struct ControllerFixture {
         client = FixtureClient()
         model = AccountController(store: store, codex: client,
             switchService: SwitchService(desktop: FixtureDesktop(), store: store, codex: client))
+    }
+    func prepareSavedLogin() async throws {
+        try writeActiveCredential()
+        _ = try await store.syncActiveCredential(register: true)
     }
     func writeActiveCredential() throws {
         try TestAuthFixture.authJSON(

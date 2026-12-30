@@ -103,7 +103,8 @@ final class AppModel: AccountController, @MainActor ObservableObject {
     var displayedRemainingPercent: Int? { routingTarget == nil ? activeRemainingPercent : nil }
     var displayedActiveAccountID: UUID? { routingTarget?.id ?? activeAccountID }
     var shouldShowCodexRecovery: Bool {
-        !activeIdentityConfirmed || !accounts.contains {
+        if hasUnregisteredLogin && routingTarget == nil { return false }
+        return !activeIdentityConfirmed || !accounts.contains {
             $0.id == displayedActiveAccountID && !$0.isManualConfiguration
         }
     }

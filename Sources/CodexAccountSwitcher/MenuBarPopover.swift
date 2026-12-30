@@ -125,14 +125,18 @@ struct MenuBarPopover: View {
             }
             if model.selectedClientTool == .codex, !model.activeIdentityConfirmed, model.routingTarget == nil {
                 HStack(spacing: 8) {
-                    Text(model.text("active_unconfirmed"))
+                    Text(model.text(model.hasUnregisteredLogin ? "login_not_saved" : "active_unconfirmed"))
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    Button(model.text("manage")) {
-                        page = .manageAccounts
+                    Button(model.text(model.hasUnregisteredLogin ? "register_current_account" : "manage")) {
+                        if model.hasUnregisteredLogin {
+                            Task { await model.registerCurrentAccount() }
+                        } else {
+                            page = .manageAccounts
+                        }
                     }
                     .fixedSize()
-                    .disabled((model.isMutating || model.isRoutingBusy) || updater.isInstalling)
+                    .disabled(model.isMutating || model.isAddingAccount || model.isRoutingBusy || updater.isInstalling)
                 }
                 .font(.caption)
                 .foregroundStyle(SwitcherDesign.warning)
