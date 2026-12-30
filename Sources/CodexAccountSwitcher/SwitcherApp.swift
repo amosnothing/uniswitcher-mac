@@ -7,14 +7,33 @@ import SwiftUI
 typealias ViewState<Value> = SwiftUI.State<Value>
 
 @main
-struct SwitcherApp: App {
-    @NSApplicationDelegateAdaptor(SwitcherAppDelegate.self) private var appDelegate
+@MainActor
+enum SwitcherApp {
+    static func main() {
+        // The status item owns the entire UI. A SwiftUI Settings scene opens a window on launch.
+        let application = NSApplication.shared
+        let delegate = SwitcherAppDelegate()
+        application.delegate = delegate
+        application.mainMenu = mainMenu(quitTitle: delegate.model.text("quit"))
+        withExtendedLifetime(delegate) { application.run() }
+    }
 
-    var body: some Scene {
-        Settings { EmptyView() }
-        .commands {
-            QuitApplicationCommands(model: appDelegate.model)
-        }
+    private static func mainMenu(quitTitle: String) -> NSMenu {
+        let menu = NSMenu()
+        let appMenu = NSMenu()
+        menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = appMenu
+        appMenu.addItem(withTitle: quitTitle, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        // Keep standard text editing shortcuts available in popover forms.
+        let edit = NSMenu(title: "Edit")
+        menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        return menu
     }
 }
 
@@ -77,18 +96,5 @@ private struct MenuBarLogo: View {
         Image(nsImage: Self.image)
             .frame(width: 17.5, height: 17.5)
             .accessibilityHidden(true)
-    }
-}
-
-private struct QuitApplicationCommands: Commands {
-    @ObservedObject var model: AppModel
-
-    var body: some Commands {
-        CommandGroup(replacing: .appTermination) {
-            Button(model.text("quit")) {
-                NSApp.terminate(nil)
-            }
-            .keyboardShortcut("q", modifiers: .command)
-        }
     }
 }
