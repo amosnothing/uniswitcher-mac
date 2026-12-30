@@ -106,6 +106,15 @@ struct ClientConfigurationStore {
         try replace(registry, original: data, data: JSONEncoder().encode(rows))
     }
 
+    func requiresDeletionConfirmation(_ profile: ClientConfiguration) -> Bool {
+        guard profile.client == .workBuddy else { return true }
+        // Recheck at click time, including ambiguous defaults and unreadable configuration.
+        guard let (_, rows) = try? workBuddyModels(read(workBuddy)) else { return true }
+        return rows.contains {
+            $0["isDefault"] as? Bool == true && $0["uniSwitchProfile"] as? String == profile.id.uuidString
+        }
+    }
+
     func delete(_ profile: ClientConfiguration) throws {
         let data = try read(registry)
         var rows = try decode(data)
@@ -203,12 +212,17 @@ struct ClientConfigurationStore {
             return options.first { $0.connection == api }?.id
         case .workBuddy:
             let (_, rows) = try workBuddyModels(read(workBuddy))
-            return options.first { profile in
-                let row = workBuddyRow(profile)
-                return rows.contains { candidate in
-                    row.allSatisfy { key, value in (candidate[key] as? NSObject)?.isEqual(value) == true }
-                }
-            }?.id
+            // Per-chat choices are independent. Never infer a default from saved profile order.
+            let defaults = rows.filter { $0["isDefault"] as? Bool == true }
+            guard defaults.count == 1, let row = defaults.first,
+                let marker = row["uniSwitchProfile"] as? String,
+                let profile = options.first(where: { $0.id.uuidString == marker })
+            else { return nil }
+            let expected = workBuddyRow(profile)
+            guard expected.allSatisfy({ key, value in (row[key] as? NSObject)?.isEqual(value) == true }),
+                row["api"] as? String == expected["api"] as? String
+            else { return nil }
+            return profile.id
         case .deepSeek:
             let rows = try patchRows(read(patch))
             let choice = rows.first { $0["id"]?.string == "agent-default-model" }?["config"]

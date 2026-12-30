@@ -79,6 +79,57 @@ struct ClientConfigurationTests {
         }
     }
 
+    @Test func workBuddyDeletionPreservesLiveModelAndClearsSelection() throws {
+        try withStore { store, home in
+            let file = home.appending(path: ".workbuddy/models.json")
+            let current = profile(.workBuddy, "alpha")
+            try store.save(current)
+            #expect(!store.requiresDeletionConfirmation(current))
+            try store.apply(current)
+            #expect(store.requiresDeletionConfirmation(current))
+            let original = try Data(contentsOf: file)
+            try store.delete(current)
+            let remaining = try store.profiles()
+            #expect(remaining.isEmpty)
+            #expect(try store.appliedID(for: .workBuddy, profiles: remaining) == nil)
+            #expect(try Data(contentsOf: file) == original)
+        }
+    }
+
+    @Test func workBuddyRequiresOneMatchingDefault() throws {
+        try withStore { store, home in
+            let file = home.appending(path: ".workbuddy/models.json")
+            let first = profile(.workBuddy, "alpha")
+            let second = profile(.workBuddy, "beta")
+            func row(_ item: ClientConfiguration) throws -> [String: Any] {
+                try store.save(item)
+                try store.apply(item)
+                let rows = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String: Any]]
+                return try #require(rows?.first)
+            }
+            var a = try row(first)
+            var b = try row(second)
+            func selection() throws -> UUID? {
+                try JSONSerialization.data(withJSONObject: ["models": [a, b]]).write(to: file)
+                return try store.appliedID(for: .workBuddy, profiles: store.profiles())
+            }
+            #expect(try selection() == nil)
+            #expect(store.requiresDeletionConfirmation(first))
+            #expect(store.requiresDeletionConfirmation(second))
+            a["isDefault"] = false
+            #expect(try selection() == second.id)
+            #expect(!store.requiresDeletionConfirmation(first))
+            #expect(store.requiresDeletionConfirmation(second))
+            b["api"] = "openai-responses"
+            #expect(try selection() == nil)
+            b["api"] = nil
+            b["isDefault"] = false
+            #expect(try selection() == nil)
+            a["isDefault"] = true
+            #expect(try selection() == first.id)
+        }
+    }
+
     @Test func workBuddyPreservesOtherModelsAndRefusesIDCollisions() throws {
         try withStore { store, home in
             let file = home.appending(path: ".workbuddy/models.json")

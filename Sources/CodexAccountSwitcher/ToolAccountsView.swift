@@ -59,19 +59,24 @@ struct ToolAccountsView: View {
         .padding(12)
         .disabled(model.isToolBusy || model.isMutating)
         .alert(
-            pendingRemoval.map { model.format("client_delete_confirm", $0.name) } ?? "",
+            pendingRemoval.map {
+                model.format(client == .workBuddy ? "workbuddy_delete_confirm" : "client_delete_confirm", $0.name)
+            } ?? "",
             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })
         ) {
             Button(model.text("tool_delete"), role: .destructive) {
-                guard let profile = pendingRemoval else { return }
-                do {
-                    try model.configurationStore.delete(profile)
-                    model.refreshConfigurations()
-                    model.toolNotice = nil
-                } catch { model.reportConfigurationError(error) }
+                if let profile = pendingRemoval { removeConfiguration(profile) }
             }
             Button(model.text("cancel"), role: .cancel) {}
         }
+    }
+
+    private func removeConfiguration(_ profile: ClientConfiguration) {
+        do {
+            try model.configurationStore.delete(profile)
+            model.refreshConfigurations()
+            model.toolNotice = nil
+        } catch { model.reportConfigurationError(error) }
     }
 
     private func configurationRow(_ profile: ClientConfiguration) -> some View {
@@ -94,15 +99,19 @@ struct ToolAccountsView: View {
                 }
                 .accessibilityLabel(model.text("edit_manual_configuration"))
                 Button(role: .destructive) {
-                    pendingRemoval = profile
+                    if active || model.configurationStore.requiresDeletionConfirmation(profile) {
+                        pendingRemoval = profile
+                    } else {
+                        removeConfiguration(profile)
+                    }
                 } label: {
                     Image(systemName: "trash")
                 }
-                .disabled(active)
+                .disabled(active && client != .workBuddy)
                 .accessibilityLabel(model.text("tool_delete"))
             }
             if active {
-                StatusBadge(title: model.text("active"))
+                StatusBadge(title: model.text(client == .workBuddy ? "workbuddy_default" : "active"))
             } else {
                 Button(model.text("tool_switch")) { model.applyConfiguration(profile) }.fixedSize()
             }
