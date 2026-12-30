@@ -99,18 +99,20 @@ struct ManageAccountsView: View {
 
     private var accountList: some View {
         VStack(spacing: 0) {
-            Button {
-                Task { await model.recoverCodexAccount() }
-            } label: {
-                Label(model.text("restore_official_account"), systemImage: "arrow.uturn.backward.circle")
-                    .font(.system(size: 11, weight: .medium))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
+            if model.shouldShowCodexRecovery {
+                Button {
+                    Task { await model.recoverCodexAccount() }
+                } label: {
+                    Label(model.text("restore_official_account"), systemImage: "arrow.uturn.backward.circle")
+                        .font(.system(size: 11, weight: .medium))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                }
+                .buttonStyle(QuietButtonStyle())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .disabled(model.isMutating || model.isRoutingBusy || model.isAddingAccount)
             }
-            .buttonStyle(QuietButtonStyle())
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .disabled(model.isMutating || model.isRoutingBusy || model.isAddingAccount)
             if let target = model.routingTarget {
                 HStack {
                     Text(model.format("routing_active", target.preferredTitle)).font(.caption)

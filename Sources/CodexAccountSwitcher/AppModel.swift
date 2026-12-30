@@ -102,6 +102,11 @@ final class AppModel: AccountController, @MainActor ObservableObject {
     var isRoutingBusy: Bool { isSelectingConfiguration || isEditingManualConfiguration || (routing?.isBusy ?? false) }
     var displayedRemainingPercent: Int? { routingTarget == nil ? activeRemainingPercent : nil }
     var displayedActiveAccountID: UUID? { routingTarget?.id ?? activeAccountID }
+    var shouldShowCodexRecovery: Bool {
+        !activeIdentityConfirmed || !accounts.contains {
+            $0.id == displayedActiveAccountID && !$0.isManualConfiguration
+        }
+    }
     var onSettledChange: (@MainActor () -> Void)?
 
     func redeemDisplayedAccountReset(id: UUID) async {

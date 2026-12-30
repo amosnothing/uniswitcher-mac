@@ -6,6 +6,25 @@ import Testing
 
 @MainActor
 struct LocalRoutingCoordinatorTests {
+    @Test func recoveryButtonFollowsTheDisplayedAccountWhileRouting() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "recovery-button-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let home = root.appending(path: "active")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try Data(#"{"tokens":{"account_id":"official"}}"#.utf8).write(to: home.appending(path: "auth.json"))
+        let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: home)
+        try await store.addManualConfiguration(name: "Gateway", domain: "example.test", key: "key")
+        let router = LocalRoutingCoordinator(store: store, manualConfigurationClient: RoutingValidationFixture())
+        let model = AppModel(store: store, codex: RoutingModelClient(), switchService: RejectDirectSwitch(), routing: router)
+        await model.start()
+        let manual = try #require(model.accounts.first { $0.isManualConfiguration })
+        #expect(!model.shouldShowCodexRecovery)
+        try await router.route(to: manual.id)
+        #expect(model.shouldShowCodexRecovery)
+        try await router.stop()
+        #expect(!model.shouldShowCodexRecovery)
+    }
+
     @Test(arguments: [UpstreamAPIFormat.responses, .chatCompletions])
     func selectingAManualConfigurationAlwaysRoutesWithoutADirectSwitch(format: UpstreamAPIFormat) async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "unified-route-\(UUID())")
