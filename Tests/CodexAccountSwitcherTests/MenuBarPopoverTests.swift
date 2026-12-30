@@ -6,6 +6,73 @@ import SwitcherCore
 
 @MainActor
 struct MenuBarPopoverTests {
+    @Test func accountDropOnlyMovesOneKnownAccountAndPreservesSelection() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "account-drop-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = try await makeModel(root: root, accountCount: 3)
+        let ids = model.accounts.map(\.id)
+        let activeID = model.activeAccountID
+        func source(_ items: [String]) -> UUID? {
+            AccountDropTarget.sourceID(for: items, targetID: ids[2], accounts: model.accounts)
+        }
+        #expect(source([]) == nil)
+        #expect(source(["invalid"]) == nil)
+        #expect(source([UUID().uuidString]) == nil)
+        #expect(source([ids[2].uuidString]) == nil)
+        #expect(source([ids[0].uuidString, ids[1].uuidString]) == nil)
+        let dragged = try #require(source([ids[0].uuidString]))
+        await model.moveAccount(id: dragged, to: ids[2])
+        #expect(model.accounts.map(\.id) == [ids[1], ids[2], ids[0]])
+        let movedBack = try #require(
+            AccountDropTarget.sourceID(
+                for: [dragged.uuidString], targetID: ids[1], accounts: model.accounts
+            ))
+        await model.moveAccount(id: movedBack, to: ids[1])
+        #expect(model.accounts.map(\.id) == ids)
+        #expect(model.activeAccountID == activeID)
+    }
+
+    @Test func clientSearchAcceptsArrowKeysAndReturn() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "client-keys-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = try await makeModel(root: root, accountCount: 1)
+        var selection: SwitcherClientTool?
+        let host = NSHostingController(
+            rootView: ClientDropdown(model: model, canManage: true) { client, _ in
+                selection = client
+            })
+        let window = NSWindow(contentViewController: host)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.makeKeyAndOrderFront(nil)
+        for _ in 0..<50 {
+            if window.firstResponder is NSTextView { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(window.firstResponder is NSTextView)
+        for (key, characters) in [(125, "\u{f701}"), (125, "\u{f701}"), (36, "\r")] {
+            let event = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: key == 125 ? [.function, .numericPad] : [],
+                    timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                    characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                    keyCode: UInt16(key)))
+            window.sendEvent(event)
+            await Task.yield()
+        }
+        #expect(selection == .claudeCode)
+    }
+
+    @Test func keyboardNavigationUsesDisplayedOrderAndWraps() {
+        let clients: [SwitcherClientTool] = [.deepSeek, .workBuddy, .codex]
+        #expect(ClientDropdown.next(nil, in: [], step: 1) == nil)
+        #expect(ClientDropdown.next(nil, in: clients, step: 1) == .deepSeek)
+        #expect(ClientDropdown.next(.deepSeek, in: clients, step: 1) == .workBuddy)
+        #expect(ClientDropdown.next(.deepSeek, in: clients, step: -1) == .codex)
+        #expect(ClientDropdown.next(.codex, in: clients, step: 1) == .deepSeek)
+        #expect(ClientDropdown.next(.workBuddy, in: [.codex], step: -1) == .codex)
+    }
+
     @Test func codexDoesNotUseTheChatGPTIcon() {
         #expect(!ClientIcon.usesApplicationIcon(for: .codex, at: URL(filePath: "/Applications/ChatGPT.app")))
         #expect(ClientIcon.usesApplicationIcon(for: .codex, at: URL(filePath: "/Applications/Codex.app")))
@@ -227,11 +294,12 @@ struct MenuBarPopoverTests {
     }
 
     @Test(arguments: [ColorScheme.light, .dark])
-    func popoverBackgroundIsOpaqueAcrossItsEntireBounds(colorScheme: ColorScheme) async throws {
+    func reducedTransparencyFillsEntirePopover(colorScheme: ColorScheme) async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "popover-opacity-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let model = try await makeModel(root: root, accountCount: 0)
         let renderer = ImageRenderer(content: MenuBarPopover(model: model, updater: AppUpdater())
+                .background(MenuBarPopover.backdrop(reduceTransparency: true))
             .environment(\.colorScheme, colorScheme))
         renderer.proposedSize = ProposedViewSize(width: 400, height: nil)
         renderer.scale = 1

@@ -8,7 +8,8 @@ struct CodexPlanBadge: View {
     var body: some View {
         if let label = SubscriptionPresentation.planLabel(subscription: subscription, usage: usage) {
             Text(verbatim: label)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundStyle(.secondary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
                 .background(Color.primary.opacity(0.07), in: Capsule())
@@ -45,103 +46,69 @@ struct AccountRow: View {
             formatDay: subscriptionDate,
             formatTimestamp: subscriptionTime
         )
-        HStack(alignment: .center, spacing: 9) {
-            Text(account.initials)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(isActive ? SwitcherDesign.canvas : Color.secondary)
-                .frame(width: 28, height: 28)
-                .background(
-                    isActive ? SwitcherDesign.accent : Color.primary.opacity(0.055),
-                    in: RoundedRectangle(cornerRadius: 8)
-                )
-                .overlay(alignment: .bottomTrailing) {
-                    if isActive {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(SwitcherDesign.accent)
-                            .background(SwitcherDesign.canvas, in: Circle())
-                            .offset(x: 2, y: 2)
-                            .accessibilityHidden(true)
-                    }
-                }
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
+        let pending = !account.isManualConfiguration && presentation.needsUpdate(at: now)
+        HStack(alignment: .top, spacing: 10) {
+            AccountAvatar(initials: account.initials, selected: isActive)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
                     Text(verbatim: title)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                        .truncationMode(.tail)
                         .help(title)
                     if !account.isManualConfiguration {
                         CodexPlanBadge(subscription: subscriptionState, usage: usageState)
                     }
-                    if isActive {
-                        Label(text("current_account"), systemImage: "checkmark.circle.fill")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(SwitcherDesign.canvas)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(SwitcherDesign.accent, in: Capsule())
-                            .fixedSize()
-                    }
-                    Spacer(minLength: 4)
-                    if let usage = usageState.displayedUsage, !showsFiveHourUsage {
-                        Text(resetText(for: usage.resetsAt))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    if pending {
+                        StatusBadge(title: text("subscription_live_needs_update"), color: SwitcherDesign.warning)
+                            .help(
+                                [subscriptionDetail, usageState.refreshError].compactMap { $0 }.joined(separator: "\n"))
                     } else if let message = usageState.refreshError {
                         warningIcon(message)
                     }
+                    if isActive {
+                        StatusBadge(title: text("active"))
+                    } else if isHovering {
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                            .help(text("switch"))
+                    }
                 }
-                // Fixed height keeps the active badge from making its row taller.
-                .frame(height: 20)
+                .frame(height: 18)
 
                 if let baseURL = account.apiBaseURL {
-                    Text(verbatim: baseURL).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(
-                        baseURL)
-                    Text(L10n.string("manual_usage_unavailable", language: language))
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: baseURL).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(baseURL)
+                    Text(text("manual_usage_unavailable")).foregroundStyle(Color.primary.opacity(0.49))
                 } else {
                     usageContent
                     HStack(spacing: 8) {
-                        Text(presentation.primaryText(at: now, language: language, formatDay: subscriptionDate))
+                        Text(presentation.statusText(language: language, formatDay: subscriptionDate))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.9)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .foregroundStyle(presentation.needsUpdate(at: now) ? Color.orange : Color.secondary)
                             .help(subscriptionDetail)
                             .accessibilityHint(subscriptionDetail)
-                        if let usage = usageState.displayedUsage {
-                            Text(resetCreditsText(for: usage))
-                                .fixedSize(horizontal: true, vertical: false)
+                        if let count = Self.visibleCredits(usageState.displayedUsage?.resetCreditsRemaining) {
+                            Text("\(text("reset_credits")): \(count)").fixedSize()
                         }
                     }
-                    .font(.system(size: 10.5).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.primary.opacity(0.49))
                 }
             }
+            .font(.system(size: 10.5).monospacedDigit())
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.vertical, 7)
         .contentShape(Rectangle())
-        .background(
-            rowBackground,
-            in: RoundedRectangle(cornerRadius: SwitcherDesign.radius, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: SwitcherDesign.radius)
-                .strokeBorder(
-                    isActive ? SwitcherDesign.accent : SwitcherDesign.border,
-                    lineWidth: isActive ? 2 : 1
-                )
-                .allowsHitTesting(false)
-        }
+        .modifier(SurfaceCard(selected: isActive, hovering: isHovering))
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    static func visibleCredits(_ count: Int?) -> Int? {
+        guard let count, count > 0 else { return nil }
+        return count
     }
 
     @ViewBuilder
@@ -157,38 +124,13 @@ struct AccountRow: View {
                 .foregroundStyle(.secondary)
                 .help(message)
         case .loaded(let usage), .stale(let usage, _):
-            if showsFiveHourUsage {
-                expandedUsageContent(usage)
-            } else {
-                compactWeeklyUsageContent(usage)
-            }
+            quotaRows(usage)
         }
     }
 
-    private func compactWeeklyUsageContent(_ usage: WeeklyUsage) -> some View {
-        HStack(spacing: 7) {
-            Text(text("usage"))
-                .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
-
-            if let message = usageState.refreshError {
-                warningIcon(message)
-            }
-
-            UsageBar(remainingPercent: usage.remainingPercent)
-                .accessibilityLabel(text("usage"))
-                .accessibilityValue("\(usage.remainingPercent)\(text("left"))")
-
-            Text("\(usage.remainingPercent)\(text("left"))")
-                .font(.system(size: 10.5).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: true, vertical: false)
-        }
-    }
-
-    private func expandedUsageContent(_ usage: WeeklyUsage) -> some View {
+    private func quotaRows(_ usage: WeeklyUsage) -> some View {
         Grid(horizontalSpacing: 7, verticalSpacing: 3) {
-            if let remaining = usage.fiveHourRemainingPercent,
+            if showsFiveHourUsage, let remaining = usage.fiveHourRemainingPercent,
                 let resetsAt = usage.fiveHourResetsAt
             {
                 limitRow(
@@ -223,40 +165,28 @@ struct AccountRow: View {
 
             Text("\(remainingPercent)%")
                 .font(.system(size: 10.5).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(remainingPercent == 0 ? Color.secondary : Color.primary)
                 .frame(width: 31, alignment: .trailing)
 
             Text(resetText(for: resetsAt))
                 .font(.system(size: 9.5).monospacedDigit())
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.primary.opacity(0.49))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .gridColumnAlignment(.trailing)
         }
     }
 
-    private var rowBackground: Color {
-        if isActive {
-            return SwitcherDesign.accent.opacity(isHovering ? 0.20 : 0.14)
-        }
-        return Color.primary.opacity(isHovering ? 0.055 : 0.018)
-    }
-
     private func warningIcon(_ message: String) -> some View {
         Image(systemName: "exclamationmark.triangle.fill")
             .font(.system(size: 9))
-            .foregroundStyle(.orange)
+            .foregroundStyle(SwitcherDesign.warning)
             .help(message)
             .accessibilityLabel(message)
     }
 
     private func text(_ key: String) -> String {
         L10n.string(key, language: language)
-    }
-
-    private func resetCreditsText(for usage: WeeklyUsage) -> String {
-        let count = usage.resetCreditsRemaining.map(String.init) ?? text("unknown")
-        return "\(text("reset_credits")): \(count)"
     }
 
     private var dateLocale: Locale {
@@ -287,9 +217,15 @@ struct AccountRow: View {
     }
 
     private func resetText(for resetsAt: Date) -> String {
-        let date = resetsAt.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(dateLocale))
-        return "\(text("resets")) \(date)"
+        String(format: text("quota_reset_time"), Self.resetFormatter.string(from: resetsAt))
     }
+
+    private static let resetFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MM/dd HH:mm"
+        return formatter
+    }()
 }
 
 private struct UsageBar: View {

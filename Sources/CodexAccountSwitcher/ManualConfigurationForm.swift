@@ -244,17 +244,21 @@ struct ManualConfigurationForm: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    FormField(title: model.text("configuration_name")) {
-                        TextField(model.text("configuration_name"), text: $draft.name)
-                            .accessibilityLabel(model.text("configuration_name"))
-                    }
-                    FormField(title: model.text("api_base_url")) {
-                        TextField(model.text("api_base_url"), text: $draft.domain)
-                            .accessibilityLabel(model.text("api_base_url"))
-                    }
-                    FormField(title: model.text("api_key")) {
-                        SecureField(model.text("api_key"), text: $draft.key)
-                            .accessibilityLabel(model.text("api_key"))
+                    FieldGroup {
+                        FormField(title: model.text("configuration_name")) {
+                            TextField(model.text("configuration_name"), text: $draft.name)
+                                .accessibilityLabel(model.text("configuration_name"))
+                        }
+                        Hairline()
+                        FormField(title: model.text("api_base_url")) {
+                            TextField(model.text("api_base_url"), text: $draft.domain)
+                                .accessibilityLabel(model.text("api_base_url"))
+                        }
+                        Hairline()
+                        FormField(title: model.text("api_key")) {
+                            SecureField(model.text("api_key"), text: $draft.key)
+                                .accessibilityLabel(model.text("api_key"))
+                        }
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 6) {
@@ -277,15 +281,15 @@ struct ManualConfigurationForm: View {
                                 }
                                 .disabled(!draft.canFetch || draft.isFetching || draft.isFetchingFreeModels)
                             }
-                            if !draft.models.isEmpty {
-                                Spacer(minLength: 0)
+                        }
+                        .controlSize(.small)
+                        if !draft.models.isEmpty {
+                            HStack {
                                 Button(model.text("select_all_models")) { draft.selectAllModels() }
                                     .buttonStyle(.borderless)
                                 Button(model.text("clear_models")) { draft.clearModels() }
                                     .buttonStyle(.borderless)
                             }
-                        }
-                        if !draft.models.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack(spacing: 6) {
                                     Image(systemName: "magnifyingglass")
@@ -314,7 +318,8 @@ struct ManualConfigurationForm: View {
                                                 get: { draft.selectedModels.contains(id) },
                                                 set: { draft.setModel(id, selected: $0) }
                                             )) {
-                                                Text(verbatim: id).font(.caption)
+                                                Text(verbatim: id).font(.caption).lineLimit(1).truncationMode(.middle)
+                                                    .help(id)
                                             }
                                             .toggleStyle(.checkbox)
                                         }
@@ -331,38 +336,56 @@ struct ManualConfigurationForm: View {
                         if !draft.isModelIDValid {
                             Text(model.text("invalid_model_id")).font(.caption).foregroundStyle(.red)
                         }
+                    }
+                    FieldGroup {
                         FormField(title: model.text("manual_model_id")) {
-                            TextField(model.text("manual_model_id_placeholder"), text: $draft.selectedModel)
+                            TextField(model.text("model_id"), text: $draft.selectedModel)
+                                .help(model.text("manual_model_id_placeholder"))
                                 .accessibilityLabel(model.text("manual_model_id"))
                         }
-                    }
-                    Picker(model.text("upstream_format"), selection: $draft.format) {
-                        Text("Responses").tag(UpstreamAPIFormat.responses)
-                        Text("Chat Completions").tag(UpstreamAPIFormat.chatCompletions)
-                    }
-                    .disabled(draft.isOpenRouterPreset)
-                    Picker(model.text("connection_mode"), selection: $draft.connectionMode) {
-                        Text(model.text("connection_automatic_routing")).tag(ManualConnectionMode.routing)
-                        if draft.format == .responses {
-                            Text(model.text("connection_direct")).tag(ManualConnectionMode.direct)
+                        Hairline()
+                        FormField(title: model.text("upstream_format")) {
+                            Picker(model.text("upstream_format"), selection: $draft.format) {
+                                Text("Responses").tag(UpstreamAPIFormat.responses)
+                                Text("Chat Completions").tag(UpstreamAPIFormat.chatCompletions)
+                            }
+                            .labelsHidden()
+                            .disabled(draft.isOpenRouterPreset)
                         }
-                    }
-                    .disabled(draft.isOpenRouterPreset)
-                    .onChange(of: draft.format) { _, format in
-                        if format == .chatCompletions { draft.connectionMode = .routing }
-                    }
-                    Toggle(model.text("compatible_openai_sessions"), isOn: $draft.compatibleOpenAISessions)
-                        .disabled(draft.format == .chatCompletions)
-                    if editingID != nil {
-                        TextField(model.text("account_note"), text: $draft.note)
-                            .accessibilityLabel(model.text("account_note"))
+                        Hairline()
+                        FormField(title: model.text("connection_mode")) {
+                            Picker(model.text("connection_mode"), selection: $draft.connectionMode) {
+                                Text(model.text("connection_automatic_routing")).tag(ManualConnectionMode.routing)
+                                if draft.format == .responses {
+                                    Text(model.text("connection_direct")).tag(ManualConnectionMode.direct)
+                                }
+                            }
+                            .labelsHidden()
+                            .disabled(draft.isOpenRouterPreset)
+                            .onChange(of: draft.format) { _, format in
+                                if format == .chatCompletions { draft.connectionMode = .routing }
+                            }
+                        }
+                        if editingID != nil {
+                            Hairline()
+                            FormField(title: model.text("account_note")) {
+                                TextField(model.text("account_note"), text: $draft.note)
+                                    .accessibilityLabel(model.text("account_note"))
+                            }
+                        }
+                        Hairline()
+                        Toggle(model.text("compatible_openai_sessions"), isOn: $draft.compatibleOpenAISessions)
+                            .toggleStyle(.checkbox)
+                            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                            .disabled(draft.format == .chatCompletions)
                     }
                     if let saveError { Text(saveError).font(.caption).foregroundStyle(.red) }
                 }
                 .padding(SwitcherDesign.inset)
+                .padding(.bottom, 16)
             }
-            .frame(height: 380)
-            Divider()
+            .frame(height: draft.models.isEmpty ? 400 : 500)
+            Hairline()
             HStack {
                 if model.isMutating || model.isRoutingBusy { ProgressView().controlSize(.small) }
                 Spacer()
@@ -403,7 +426,8 @@ struct ManualConfigurationForm: View {
                         }
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryActionStyle())
+                .keyboardShortcut(.defaultAction)
                 .disabled(!draft.canSave || isLoading || loadFailed)
             }
             .padding(SwitcherDesign.inset)
@@ -412,7 +436,6 @@ struct ManualConfigurationForm: View {
         .font(SwitcherDesign.body)
         .tint(SwitcherDesign.accent)
         .accentColor(SwitcherDesign.accent)
-        .background(SwitcherDesign.canvas)
         .textFieldStyle(.roundedBorder)
         .disabled(model.isMutating || model.isRoutingBusy || isLoading)
         .overlay { if isLoading { ProgressView() } }

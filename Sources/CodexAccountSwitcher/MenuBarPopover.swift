@@ -6,6 +6,7 @@ struct MenuBarPopover: View {
     @ObservedObject var model: AppModel
     @ObservedObject var updater: AppUpdater
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @ViewState private var page: PopoverPage = .accounts
     @ViewState private var accountListMaxHeight = Self.accountListMaxHeight(on: NSScreen.main)
 
@@ -66,7 +67,13 @@ struct MenuBarPopover: View {
         }
         .frame(width: SwitcherDesign.width)
         .fixedSize(horizontal: false, vertical: true)
-        .background(SwitcherDesign.canvas)
+        .background(Self.backdrop(reduceTransparency: reduceTransparency))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(SwitcherDesign.border, lineWidth: 0.5)
+                .allowsHitTesting(false)
+        }
+        .monospacedDigit()
         .tint(SwitcherDesign.accent)
         .accentColor(SwitcherDesign.accent)
         .font(SwitcherDesign.body)
@@ -84,12 +91,21 @@ struct MenuBarPopover: View {
         }
     }
 
+    @ViewBuilder
+    static func backdrop(reduceTransparency: Bool) -> some View {
+        if reduceTransparency {
+            SwitcherDesign.canvas
+        } else {
+            Rectangle().fill(.regularMaterial)
+        }
+    }
+
     private var accountPage: some View {
         VStack(spacing: 0) {
             ClientToolPicker(model: model) { page = .manageAccounts }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.regularMaterial)
+                .frame(height: 44)
+                .disabled(updater.isInstalling)
                 .onAppear { model.loadToolAccounts() }
             Divider()
             TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -119,7 +135,7 @@ struct MenuBarPopover: View {
                     .disabled((model.isMutating || model.isRoutingBusy) || updater.isInstalling)
                 }
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(SwitcherDesign.warning)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
                 .background(.orange.opacity(0.08))
@@ -160,7 +176,7 @@ struct MenuBarPopover: View {
             if let version = updater.availableVersion {
                 Divider()
                 HStack(spacing: 8) {
-                    Circle().fill(.blue).frame(width: 6, height: 6)
+                    Circle().fill(SwitcherDesign.warning).frame(width: 6, height: 6)
                         .accessibilityHidden(true)
                     Text(model.format("update_available", version))
                         .font(.system(size: 11.5, weight: .medium))
@@ -175,7 +191,7 @@ struct MenuBarPopover: View {
                 .padding(.vertical, 10)
             }
 
-            Divider()
+            Hairline()
             HStack(spacing: 2) {
                 FooterAction(
                     title: model.text("manage"),
@@ -202,7 +218,7 @@ struct MenuBarPopover: View {
                 }
             }
             .padding(.horizontal, 6)
-            .padding(.vertical, 11)
+            .frame(height: 40)
         }
     }
 
@@ -212,9 +228,9 @@ struct MenuBarPopover: View {
     }
 
     private func accountList(_ accounts: [AccountProfile], now: Date) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             ForEach(accounts) { account in
-                Button {
+                let card = Button {
                     if account.id == model.displayedActiveAccountID && !account.isManualConfiguration {
                         NSApp.keyWindow?.close()
                     } else {
@@ -232,12 +248,20 @@ struct MenuBarPopover: View {
                         now: now
                     )
                 }
-                .buttonStyle(QuietButtonStyle())
-                .disabled((model.isMutating || model.isRoutingBusy) || updater.isInstalling)
+                .buttonStyle(.plain)
+                Group {
+                    if accounts.count > 1 && !model.isAddingAccount {
+                        card.draggable(account.id.uuidString)
+                    } else {
+                        card
+                    }
+                }
+                .modifier(AccountDropTarget(model: model, targetID: account.id))
+                .disabled(model.isMutating || model.isRoutingBusy || updater.isInstalling)
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 18)
+        .padding(.vertical, 10)
     }
 }
 
@@ -320,7 +344,7 @@ private struct InlineErrorBanner: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 11))
-                .foregroundStyle(.orange)
+                .foregroundStyle(SwitcherDesign.warning)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -355,8 +379,6 @@ private struct FooterAction: View {
     var shortcut: KeyboardShortcut?
     let action: () -> Void
 
-    @ViewState private var isHovering = false
-
     init(
         title: String,
         systemImage: String,
@@ -382,10 +404,5 @@ private struct FooterAction: View {
         .buttonStyle(QuietButtonStyle())
         .keyboardShortcut(shortcut)
         .frame(maxWidth: .infinity)
-        .background(
-            Color.primary.opacity(isHovering ? 0.06 : 0),
-            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-        )
-        .onHover { isHovering = $0 }
     }
 }

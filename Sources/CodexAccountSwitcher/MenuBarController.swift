@@ -89,9 +89,10 @@ final class MenuBarContentPopover<Content: View>: NSObject, NSPopoverDelegate {
     func popoverDidShow(_ notification: Notification) { resizeToFit() }
 
     private func configureSurface() {
-        // Fill the native surface too: an opaque SwiftUI child cannot cover unused host bounds.
-        hostingController.view.window?.backgroundColor = .windowBackgroundColor
-        hostingController.view.window?.isOpaque = true
+        // Let NSPopover supply the native vibrancy and shadow behind the hosting view.
+        hostingController.view.window?.backgroundColor = .clear
+        hostingController.view.window?.isOpaque = false
+        hostingController.view.window?.hasShadow = true
     }
 }
 

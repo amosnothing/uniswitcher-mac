@@ -7,13 +7,17 @@ enum SwitcherDesign {
     static let inset: CGFloat = 16
     static let radius: CGFloat = 10
     static let canvas = Color(nsColor: .windowBackgroundColor)
-    static let surface = Color(nsColor: .controlBackgroundColor)
     static let border = Color.primary.opacity(0.08)
     static let accent = Color(
         nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                 ? NSColor(srgbRed: 0.57, green: 0.73, blue: 0.72, alpha: 1)
-                : NSColor(srgbRed: 0.19, green: 0.39, blue: 0.38, alpha: 1)
+                : NSColor(srgbRed: 30 / 255, green: 92 / 255, blue: 94 / 255, alpha: 1)
+        })
+    static let warning = Color(
+        nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? .systemOrange : NSColor(srgbRed: 217 / 255, green: 119 / 255, blue: 6 / 255, alpha: 1)
         })
     static let title = Font.system(size: 15, weight: .semibold)
     static let body = Font.system(size: 12)
@@ -25,14 +29,78 @@ enum SwitcherDesign {
 }
 
 struct SurfaceCard: ViewModifier {
+    var selected = false
+    var hovering = false
+    @Environment(\.colorScheme) private var scheme
+
     func body(content: Content) -> some View {
-        content
-            .background(SwitcherDesign.surface, in: RoundedRectangle(cornerRadius: SwitcherDesign.radius))
-            .overlay {
-                RoundedRectangle(cornerRadius: SwitcherDesign.radius)
-                    .strokeBorder(SwitcherDesign.border, lineWidth: 1)
-                    .allowsHitTesting(false)
+        let opacity = scheme == .dark ? (selected ? 0.17 : 0.07) : (selected ? 0.96 : 0.52)
+        content.background {
+            RoundedRectangle(cornerRadius: SwitcherDesign.radius)
+                .fill(.white.opacity(min(1, opacity + (hovering ? 0.11 : 0))))
+                .shadow(color: .black.opacity(selected ? 0.09 : 0.04), radius: 3, y: 1)
+        }
+    }
+}
+
+struct AccountAvatar: View {
+    let initials: String
+    let selected: Bool
+
+    var body: some View {
+        Text(verbatim: initials)
+            .font(.system(size: 11, weight: .semibold))
+            .lineLimit(1)
+            .foregroundStyle(.secondary)
+            .frame(width: 28, height: 28)
+            .background(Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(alignment: .bottomTrailing) {
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SwitcherDesign.accent)
+                        .background(SwitcherDesign.canvas, in: Circle())
+                        .offset(x: 2, y: 2)
+                }
             }
+            .accessibilityHidden(true)
+    }
+}
+
+struct StatusBadge: View {
+    let title: String
+    var color = SwitcherDesign.accent
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.12), in: Capsule())
+            .fixedSize()
+    }
+}
+
+struct Hairline: View {
+    var body: some View {
+        Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 0.5)
+    }
+}
+
+struct PrimaryActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(enabled ? SwitcherDesign.canvas : Color.secondary)
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(
+                enabled ? SwitcherDesign.accent : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7)
+            )
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
@@ -61,13 +129,28 @@ struct FormField<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
+                .frame(width: 110, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
             content()
-                .controlSize(.large)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
+        .frame(minHeight: 32)
+    }
+}
+
+struct FieldGroup<Fields: View>: View {
+    @ViewBuilder let fields: () -> Fields
+
+    var body: some View {
+        VStack(spacing: 2, content: fields)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .modifier(SurfaceCard())
+            .tint(nil)
+            .accentColor(nil)
     }
 }
 
@@ -78,11 +161,13 @@ struct StatusNotice: View {
     var body: some View {
         Label(text, systemImage: symbol)
             .font(SwitcherDesign.caption)
-            .foregroundStyle(SwitcherDesign.accent)
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+            .help(text)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .background(SwitcherDesign.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
             .padding(.horizontal, SwitcherDesign.inset)
             .padding(.vertical, 8)
     }

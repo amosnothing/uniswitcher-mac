@@ -16,21 +16,26 @@ struct VisualDesignTests {
         let store = AccountStore(baseURL: root.appending(path: "store"), activeHomeURL: root.appending(path: "home"))
         for (index, name) in ["Personal workspace", "Engineering", "Research"].enumerated() {
             let profile = AccountProfile(
-                id: UUID(), displayName: name, email: "workspace\(index)@example.test",
+                id: UUID(), displayName: name,
+                email: index == 1
+                    ? String(repeating: "workspace", count: 10) + "@example.test" : "workspace\(index)@example.test",
                 accountID: "visual-\(index)", createdAt: Date())
             let home = try await store.createProfileDirectory(id: profile.id)
             try Data("fixture".utf8).write(to: home.appending(path: "auth.json"))
             try await store.addProfile(profile)
             try await store.cacheWeeklyUsage(
                 WeeklyUsage(
-                    remainingPercent: 82 - index * 28,
+                    remainingPercent: index == 2 ? 0 : 82 - index * 28,
                     resetsAt: Date(timeIntervalSince1970: 1_800_000_000),
                     fiveHourRemainingPercent: 92 - index * 10,
-                    fiveHourResetsAt: Date(timeIntervalSince1970: 1_799_900_000)),
+                    fiveHourResetsAt: Date(timeIntervalSince1970: 1_799_900_000),
+                    resetCreditsRemaining: index == 0 ? 1 : 0,
+                    planType: ["team", "pro", "plus"][index]),
                 profileID: profile.id)
         }
         let apiID = try await store.addManualConfiguration(
-            name: "API Workspace", domain: "api.example.test", key: "visual-fixture-only", modelID: nil)
+            name: "API Workspace", domain: String(repeating: "long.", count: 12) + "api.example.test",
+            key: "visual-fixture-only", modelID: nil)
         try await store.activateTargetCredential(id: apiID)
         try await store.commitActiveAccountID(apiID)
         let suite = root.lastPathComponent
@@ -81,15 +86,16 @@ struct VisualDesignTests {
             pages.append(("\(client.rawValue)-manage", AnyView(ManageAccountsView(model: preview, onBack: {}))))
         }
         for (name, page) in pages {
+            let width: CGFloat = name == "clients" ? 240 : SwitcherDesign.width
             let host = NSHostingController(
                 rootView:
                     page
-                    .frame(width: SwitcherDesign.width)
-                    .background(SwitcherDesign.canvas)
+                    .frame(width: width)
+                    .background(.regularMaterial)
                     .tint(SwitcherDesign.accent)
                     .environment(\.colorScheme, scheme))
             let size = host.sizeThatFits(in: NSSize(width: SwitcherDesign.width, height: .greatestFiniteMagnitude))
-            #expect(size.width == 400)
+            #expect(size.width == width)
             #expect(size.height > 100 && size.height < 720)
             if name == "accounts" {
                 // Three dual-quota cards and one API card should fit in a compact popover.

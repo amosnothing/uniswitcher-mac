@@ -20,13 +20,6 @@ struct ManageAccountsView: View {
 
             Divider()
 
-            if page == .accounts {
-                ClientToolPicker(model: model, onManage: nil)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                Divider()
-            }
-
             Group {
                 switch page {
                 case .accounts:
@@ -57,13 +50,13 @@ struct ManageAccountsView: View {
         .font(SwitcherDesign.body)
         .tint(SwitcherDesign.accent)
         .accentColor(SwitcherDesign.accent)
-        .background(SwitcherDesign.canvas)
+        .monospacedDigit()
     }
 
     private var headerTitle: String {
         switch page {
         case .accounts:
-            model.text("accounts")
+            model.selectedClientTool.displayName + " " + model.text("accounts")
         case .clientEditor(let profile):
             model.text(profile == nil ? "add_manual_configuration" : "edit_manual_configuration")
         case .route:
@@ -121,6 +114,7 @@ struct ManageAccountsView: View {
             if let target = model.routingTarget {
                 HStack {
                     Text(model.format("routing_active", target.preferredTitle)).font(.caption)
+                        .lineLimit(1).help(target.preferredTitle)
                     Spacer()
                     Button(model.text("return_to_direct")) { Task { await model.stopRouting() } }
                 }
@@ -145,77 +139,34 @@ struct ManageAccountsView: View {
                 }
             }
 
-            Divider()
-
-            VStack(alignment: .leading, spacing: 4) {
-                Button {
-                    if model.isAddingAccount {
-                        model.cancelAddingAccount()
-                    } else {
-                        model.addAccount()
-                    }
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: model.isAddingAccount ? "xmark" : "plus")
-                            .frame(width: 14)
-                        Text(model.text(model.isAddingAccount ? "cancel_add_account" : "add_account"))
-                            .fixedSize()
-                        Spacer(minLength: 4)
-                        signInHint
-                        if model.isAddingAccount {
-                            ProgressView()
-                                .controlSize(.small)
+            Hairline()
+            HStack {
+                if model.isAddingAccount {
+                    ProgressView().controlSize(.small)
+                    signInHint
+                    Button(model.text("cancel_add_account")) { model.cancelAddingAccount() }
+                } else {
+                    Menu {
+                        Button(model.text("browser_login")) { model.addAccount() }
+                        Button(model.text("add_manual_configuration")) { page = .manualConfiguration }
+                        Button(model.text("add_openrouter_configuration")) { page = .openRouterConfiguration }
+                        Button(model.text("register_current_account")) {
+                            Task { await model.registerCurrentAccount() }
                         }
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 8)
-                    .frame(height: 34)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(QuietButtonStyle())
-                .disabled((model.isMutating || model.isRoutingBusy) && !model.isAddingAccount)
-
-                HStack(spacing: 6) {
-                    Button {
-                        page = .manualConfiguration
                     } label: {
-                        Label(model.text("add_manual_configuration"), systemImage: "server.rack")
-                            .font(.system(size: 12, weight: .medium))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 8)
-                            .frame(height: 34)
+                        Label(model.text("add_account"), systemImage: "plus")
+                            .font(.system(size: 12, weight: .semibold))
                     }
-                    .buttonStyle(QuietButtonStyle())
-
-                    Button {
-                        page = .openRouterConfiguration
-                    } label: {
-                        Label(model.text("add_openrouter_configuration"), systemImage: "network")
-                            .font(.system(size: 12, weight: .medium))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 8)
-                            .frame(height: 34)
-                    }
-                    .buttonStyle(QuietButtonStyle())
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .tint(SwitcherDesign.canvas)
+                    .accentColor(SwitcherDesign.canvas)
+                    .padding(.horizontal, 16)
+                    .frame(height: 30)
+                    .background(SwitcherDesign.accent, in: RoundedRectangle(cornerRadius: 8))
+                    .disabled(model.isMutating || model.isRoutingBusy)
                 }
-                .disabled((model.isMutating || model.isRoutingBusy) || model.isAddingAccount)
-
-                Button {
-                    Task { await model.registerCurrentAccount() }
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "person.crop.circle.badge.checkmark")
-                            .frame(width: 14)
-                        Text(model.text("register_current_account"))
-                        Spacer()
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 8)
-                    .frame(height: 34)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(QuietButtonStyle())
-                .disabled((model.isMutating || model.isRoutingBusy) || model.isAddingAccount)
             }
             .padding(12)
         }
@@ -271,7 +222,7 @@ struct ManageAccountsView: View {
     }
 
     private var signInHint: some View {
-        let hint = model.text(model.isAddingAccount ? "sign_in_pending_hint" : "sign_in_hint")
+        let hint = model.text("sign_in_pending_hint")
         return Text(hint)
             .font(.system(size: 10.5))
             .foregroundStyle(.secondary)
@@ -343,23 +294,13 @@ struct ManageAccountsView: View {
 
     private func managedAccountRow(_ account: AccountProfile) -> some View {
         let title = account.inlineTitle
-        return HStack(spacing: 9) {
+        let isCurrent = account.id == model.displayedActiveAccountID
+        return HStack(spacing: 6) {
             if model.accounts.count > 1 {
-                Image(systemName: "line.3.horizontal")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20, height: 28)
-                    .contentShape(Rectangle())
-                    .help(model.text("drag_to_reorder"))
-                    .accessibilityLabel(model.text("drag_to_reorder"))
-                    .draggable(account.id.uuidString)
+                AccountDragHandle(id: account.id, title: model.text("drag_to_reorder"))
             }
 
-            Text(account.initials)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                .frame(width: 28, height: 28)
-                .foregroundStyle(.secondary)
-                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
-
+            AccountAvatar(initials: account.initials, selected: isCurrent)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: title)
                     .font(.system(size: 12, weight: .medium))
@@ -389,11 +330,16 @@ struct ManageAccountsView: View {
             }
             Spacer(minLength: 5)
 
+            if isCurrent { StatusBadge(title: model.text("active")) }
             if account.isManualConfiguration, !model.activeIdentityConfirmed {
-                Button(model.text("reapply_manual_configuration")) {
+                Button {
                     Task { await model.repairManualConfiguration(id: account.id) }
+                } label: {
+                    Image(systemName: "arrow.clockwise").frame(width: 25, height: 25)
                 }
-                .font(.caption)
+                .buttonStyle(QuietButtonStyle())
+                .help(model.text("reapply_manual_configuration"))
+                .accessibilityLabel(model.text("reapply_manual_configuration"))
                 .disabled(model.isMutating || model.isRoutingBusy)
             }
             if account.isManualConfiguration && account.resolvedConnectionMode == .routing {
@@ -430,40 +376,75 @@ struct ManageAccountsView: View {
             )
             .disabled((model.isMutating || model.isRoutingBusy) || model.isAddingAccount)
 
-            if account.id == model.routingTarget?.id {
-                Text(model.text("routing")).font(.system(size: 10.5)).foregroundStyle(.secondary)
-            } else if account.id == model.activeAccountID {
-                Text(model.text("active"))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+            Button(role: .destructive) {
+                page = .remove(account)
+            } label: {
+                Image(systemName: "trash").frame(width: 25, height: 25)
             }
-            if account.isManualConfiguration || account.id != model.activeAccountID {
-                Button(role: .destructive) {
-                    page = .remove(account)
-                } label: {
-                    Image(systemName: "trash")
-                        .frame(width: 25, height: 25)
-                }
-                .buttonStyle(QuietButtonStyle())
-                .help(model.format("remove_title", account.confirmationTitle))
-                .accessibilityLabel(model.format("remove_title", account.confirmationTitle))
-                .disabled((model.isMutating || model.isRoutingBusy))
-            }
+            .buttonStyle(QuietButtonStyle())
+            .help(model.format("remove_title", account.confirmationTitle))
+            .accessibilityLabel(model.format("remove_title", account.confirmationTitle))
+            .disabled(isCurrent || account.id == model.activeAccountID || model.isMutating || model.isRoutingBusy)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 10)
         .frame(minHeight: 52)
-        .modifier(SurfaceCard())
-        .contentShape(Rectangle())
-        .dropDestination(for: String.self) { items, _ in
-            guard !(model.isMutating || model.isRoutingBusy), !model.isAddingAccount,
-                let raw = items.first, let sourceID = UUID(uuidString: raw),
-                sourceID != account.id,
-                model.accounts.contains(where: { $0.id == sourceID })
-            else { return false }
-            Task { await model.moveAccount(id: sourceID, to: account.id) }
-            return true
-        }
+        .modifier(SurfaceCard(selected: isCurrent))
+        .modifier(AccountDropTarget(model: model, targetID: account.id))
+    }
+}
+
+struct AccountDragHandle: View {
+    let id: UUID
+    let title: String
+    @ViewState private var hovering = false
+
+    var body: some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+            .frame(width: 20, height: 28)
+            .contentShape(Rectangle())
+            .help(title)
+            .accessibilityLabel(title)
+            .opacity(hovering ? 1 : 0.42)
+            .onHover { hovering = $0 }
+            .draggable(id.uuidString)
+    }
+}
+
+struct AccountDropTarget: ViewModifier {
+    @ObservedObject var model: AppModel
+    let targetID: UUID
+    @Environment(\.isEnabled) private var isEnabled
+    @ViewState private var targeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .overlay {
+                if targeted && isEnabled {
+                    RoundedRectangle(cornerRadius: SwitcherDesign.radius)
+                        .fill(Color.primary.opacity(0.08))
+                        .allowsHitTesting(false)
+                }
+            }
+            .dropDestination(for: String.self) { items, _ in
+                guard isEnabled, !model.isMutating, !model.isRoutingBusy, !model.isAddingAccount,
+                    let sourceID = Self.sourceID(for: items, targetID: targetID, accounts: model.accounts)
+                else { return false }
+                Task { await model.moveAccount(id: sourceID, to: targetID) }
+                return true
+            } isTargeted: {
+                targeted = $0
+            }
+    }
+
+    static func sourceID(for items: [String], targetID: UUID, accounts: [AccountProfile]) -> UUID? {
+        guard items.count == 1, let source = UUID(uuidString: items[0]), source != targetID,
+            accounts.contains(where: { $0.id == source }), accounts.contains(where: { $0.id == targetID })
+        else { return nil }
+        return source
     }
 }
 
@@ -510,12 +491,11 @@ struct PopoverHeader: View {
 
             Text(title)
                 .font(SwitcherDesign.title)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1).help(title)
             Spacer()
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 12)
-        .background(.regularMaterial)
+        .frame(height: 44)
     }
 }
 
@@ -546,7 +526,7 @@ struct CappedScrollList<Item, Content: View>: View {
 /// plus a subtle "scroll for more" affordance while the list can scroll down.
 struct ScrollableListOverlay<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    @State private var atBottom = false
+    @State private var atBottom = true
 
     /// In the scroll view's named coordinate space the content bottom sits at
     /// the viewport height once scrolled to the end, and below it when the

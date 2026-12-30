@@ -66,6 +66,14 @@ struct ClientToolPicker: View {
                 HStack(spacing: 8) {
                     ClientIcon(client: model.selectedClientTool)
                     Text(model.selectedClientTool.displayName).font(.headline).lineLimit(1)
+                    let count = model.accountCount(for: model.selectedClientTool)
+                    Text(count.formatted())
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(0.05), in: Capsule())
+                        .accessibilityLabel(model.text("accounts") + ": " + count.formatted())
                     Image(systemName: "chevron.down").font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(5)
@@ -79,14 +87,6 @@ struct ClientToolPicker: View {
                     if manage { onManage?() }
                 }
             }
-            let count = model.accountCount(for: model.selectedClientTool)
-            Text(count.formatted())
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Color.primary.opacity(0.05), in: Capsule())
-                .accessibilityLabel(model.text("accounts") + ": " + count.formatted())
             Spacer(minLength: 4)
             ForEach(model.clientShortcuts) { client in
                 Button {
@@ -109,6 +109,17 @@ struct ClientDropdown: View {
     let select: (SwitcherClientTool, Bool) -> Void
     @ViewState private var query = ""
 
+    @ViewState private var highlighted: SwitcherClientTool?
+    @FocusState private var searching: Bool
+
+    static func next(_ current: SwitcherClientTool?, in clients: [SwitcherClientTool], step: Int) -> SwitcherClientTool?
+    {
+        guard let current, let index = clients.firstIndex(of: current) else {
+            return step > 0 ? clients.first : clients.last
+        }
+        return clients[(index + step + clients.count) % clients.count]
+    }
+
     static func matches(_ query: String) -> [SwitcherClientTool] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return SwitcherClientTool.allCases.filter {
@@ -118,16 +129,29 @@ struct ClientDropdown: View {
 
     var body: some View {
         let clients = Self.matches(query)
+        let configured = clients.filter { model.accountCount(for: $0) > 0 }
+        let more = clients.filter { model.accountCount(for: $0) == 0 }
+        let ordered = configured + more
         VStack(spacing: 8) {
-            TextField(model.text("search_clients"), text: $query)
-                .textFieldStyle(.roundedBorder)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField(model.text("search_clients"), text: $query)
+                    .textFieldStyle(.plain)
+                    .focused($searching)
+                    .onSubmit {
+                        if let client = highlighted ?? ordered.first { select(client, false) }
+                    }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 28)
+            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
             if clients.isEmpty {
                 Text(model.text("no_matching_clients")).foregroundStyle(.secondary).padding()
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 3) {
-                        group("configured_clients", clients.filter { model.accountCount(for: $0) > 0 })
-                        group("more_clients", clients.filter { model.accountCount(for: $0) == 0 })
+                        group("configured_clients", configured)
+                        group("more_clients", more)
                     }
                 }
                 .frame(maxHeight: 300)
@@ -135,7 +159,15 @@ struct ClientDropdown: View {
             }
         }
         .padding(10)
-        .frame(width: 260)
+        .frame(width: 240)
+        .background(.regularMaterial)
+        .monospacedDigit()
+        .onAppear { searching = true }
+        .onChange(of: ordered) { _, _ in highlighted = nil }
+        .onKeyPress(keys: [.upArrow, .downArrow]) { event in
+            highlighted = Self.next(highlighted, in: ordered, step: event.key == .downArrow ? 1 : -1)
+            return .handled
+        }
     }
 
     @ViewBuilder
@@ -150,7 +182,7 @@ struct ClientDropdown: View {
                     } label: {
                         HStack(spacing: 8) {
                             ClientIcon(client: client)
-                            Text(client.displayName)
+                            Text(client.displayName).lineLimit(1)
                             Spacer()
                             if count > 0 { Text(count.formatted()).foregroundStyle(.secondary) }
                             if client == model.selectedClientTool { Image(systemName: "checkmark") }
@@ -169,6 +201,8 @@ struct ClientDropdown: View {
                     }
                 }
                 .buttonStyle(QuietButtonStyle())
+                .background(
+                    Color.primary.opacity(highlighted == client ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 7))
             }
         }
     }
@@ -188,32 +222,18 @@ struct ToolAccountRowView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle()
-                .fill(isActive ? SwitcherDesign.accent : Color.secondary.opacity(0.35))
-                .frame(width: 26, height: 26)
-                .overlay {
-                    Text("C")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-                .accessibilityHidden(true)
-
+            AccountAvatar(initials: String(profile.displayTitle.prefix(1)).uppercased(), selected: isActive)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(profile.displayTitle)
                         .font(.system(size: 12, weight: .medium))
                         .lineLimit(1)
                     if isActive {
-                        Text(activeTitle)
-                            .font(.system(size: 9, weight: .semibold))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(SwitcherDesign.accent.opacity(0.18))
-                            .clipShape(Capsule())
+                        StatusBadge(title: activeTitle)
                     }
                 }
                 if let lastUsed = profile.lastUsedAt {
-                    Text(lastUsed, style: .relative)
+                    Text(lastUsed, style: .relative).monospacedDigit()
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                 }
@@ -225,7 +245,7 @@ struct ToolAccountRowView: View {
                     .buttonStyle(.borderless)
             }
             if showsDelete {
-                Button(deleteTitle, action: onDelete)
+                Button(deleteTitle, action: onDelete).disabled(isActive)
                     .font(.system(size: 11))
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
@@ -233,11 +253,6 @@ struct ToolAccountRowView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(isActive ? SwitcherDesign.accent.opacity(0.08) : Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(isActive ? SwitcherDesign.accent.opacity(0.45) : Color.clear, lineWidth: 1)
-        )
+        .modifier(SurfaceCard(selected: isActive))
     }
 }

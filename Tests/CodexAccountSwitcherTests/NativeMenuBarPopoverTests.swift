@@ -38,8 +38,9 @@ struct NativeMenuBarPopoverTests {
             content.hostingController.view.layoutSubtreeIfNeeded()
             #expect(abs(content.popover.contentSize.height - height) < 1)
             #expect(abs(content.hostingController.view.bounds.height - height) < 1)
-            #expect(nativeWindow.isOpaque)
-            #expect(nativeWindow.backgroundColor.alphaComponent == 1)
+            #expect(!nativeWindow.isOpaque)
+            #expect(nativeWindow.hasShadow)
+            #expect(nativeWindow.backgroundColor.alphaComponent == 0)
             // The native frame may include the arrow/chrome, but must not retain a tall page.
             #expect(nativeWindow.frame.height >= height)
             #expect(nativeWindow.frame.height < height + 80)
@@ -50,7 +51,7 @@ struct NativeMenuBarPopoverTests {
         #expect(content.popover.isShown)
         #expect(abs(content.hostingController.view.bounds.height - 160) < 1)
         #expect(try #require(content.hostingController.view.window).frame.height < 240)
-        #expect(try #require(content.hostingController.view.window).isOpaque)
+        #expect(try #require(content.hostingController.view.window).isOpaque == false)
         let view = content.hostingController.view
         let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)

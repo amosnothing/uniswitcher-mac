@@ -127,6 +127,13 @@ public struct SubscriptionPresentation: Encodable, Equatable, Sendable {
         language: AppLanguage,
         formatDay: (Date) -> String
     ) -> String {
+        let base = statusText(language: language, formatDay: formatDay)
+        return needsUpdate(at: now)
+            ? base + " · " + L10n.string("subscription_live_needs_update", language: language)
+            : base
+    }
+
+    public func statusText(language: AppLanguage, formatDay: (Date) -> String) -> String {
         let base: String
         switch primary {
         case .pending:
@@ -144,9 +151,7 @@ public struct SubscriptionPresentation: Encodable, Equatable, Sendable {
                 base = L10n.string("subscription_live_active", language: language)
             }
         }
-        return needsUpdate(at: now)
-            ? base + " · " + L10n.string("subscription_live_needs_update", language: language)
-            : base
+        return base
     }
 
     public func detailText(

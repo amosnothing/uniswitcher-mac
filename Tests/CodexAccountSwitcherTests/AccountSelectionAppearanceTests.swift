@@ -8,19 +8,20 @@ import Testing
 @MainActor
 struct AccountSelectionAppearanceTests {
     @Test(arguments: [ColorScheme.light, .dark], [AppLanguage.english, .simplifiedChinese, .italian])
-    func selectedRowsHaveAnUnambiguousBorderAndFitTheMenu(scheme: ColorScheme, language: AppLanguage) throws {
+    func selectedRowsHaveAHighlightWithoutAHardBorderAndFitTheMenu(scheme: ColorScheme, language: AppLanguage) throws {
         let active = try render(row(active: true, language: language), scheme: scheme)
         let inactive = try render(row(active: false, language: language), scheme: scheme)
         #expect(active.width == 376 && inactive.width == 376)
         #expect(active.height == inactive.height)
         let activeBitmap = NSBitmapImageRep(cgImage: active)
         let inactiveBitmap = NSBitmapImageRep(cgImage: inactive)
-        let selectedBorder = try #require(activeBitmap.colorAt(x: 1, y: active.height / 2)?.usingColorSpace(.deviceRGB))
-        let normalBorder = try #require(inactiveBitmap.colorAt(x: 1, y: inactive.height / 2)?.usingColorSpace(.deviceRGB))
-        let difference = abs(selectedBorder.redComponent - normalBorder.redComponent)
-            + abs(selectedBorder.greenComponent - normalBorder.greenComponent)
-            + abs(selectedBorder.blueComponent - normalBorder.blueComponent)
-        #expect(difference > 0.3)
+        func brightness(_ bitmap: NSBitmapImageRep, x: Int) throws -> CGFloat {
+            let color = try #require(bitmap.colorAt(x: x, y: active.height / 2)?.usingColorSpace(.deviceRGB))
+            return color.redComponent + color.greenComponent + color.blueComponent
+        }
+        let highlight = try brightness(activeBitmap, x: 5)
+        #expect(try highlight > brightness(inactiveBitmap, x: 5))
+        #expect(try abs(highlight - brightness(activeBitmap, x: 1)) < 0.05)
 
         if let directory = ProcessInfo.processInfo.environment["SWITCHER_POPOVER_CAPTURE_DIR"] {
             let preview = try render(
@@ -33,6 +34,13 @@ struct AccountSelectionAppearanceTests {
             try #require(NSBitmapImageRep(cgImage: preview).representation(using: .png, properties: [:]))
                 .write(to: url.appending(path: "account-selection-\(language.rawValue)-\(scheme == .dark ? "dark" : "light").png"))
         }
+    }
+
+    @Test func onlyPositiveResetCountsAreVisible() {
+        #expect(AccountRow.visibleCredits(nil) == nil)
+        #expect(AccountRow.visibleCredits(0) == nil)
+        #expect(AccountRow.visibleCredits(-1) == nil)
+        #expect(AccountRow.visibleCredits(2) == 2)
     }
 
     @Test(arguments: [AppLanguage.english, .simplifiedChinese, .italian])

@@ -77,10 +77,12 @@ struct ToolAccountsView: View {
     private func configurationRow(_ profile: ClientConfiguration) -> some View {
         let active = model.appliedClientIDs[client] == profile.id
         return HStack(spacing: 9) {
+            AccountAvatar(initials: String(profile.name.prefix(1)).uppercased(), selected: active)
             VStack(alignment: .leading, spacing: 4) {
-                Text(profile.name).fontWeight(.medium)
+                Text(profile.name).fontWeight(.medium).help(profile.name)
                 Text(profile.connection.modelID.isEmpty ? profile.connection.baseURL : profile.connection.modelID)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).truncationMode(.middle)
+                    .help(profile.connection.modelID.isEmpty ? profile.connection.baseURL : profile.connection.modelID)
             }
             .lineLimit(1)
             Spacer(minLength: 2)
@@ -96,16 +98,18 @@ struct ToolAccountsView: View {
                 } label: {
                     Image(systemName: "trash")
                 }
+                .disabled(active)
                 .accessibilityLabel(model.text("tool_delete"))
             }
-            Button(model.text(active ? "client_applied" : "tool_switch")) { model.applyConfiguration(profile) }
-                .fixedSize().disabled(active)
+            if active {
+                StatusBadge(title: model.text("active"))
+            } else {
+                Button(model.text("tool_switch")) { model.applyConfiguration(profile) }.fixedSize()
+            }
         }
         .buttonStyle(.borderless)
         .padding(10)
-        .background(
-            active ? SwitcherDesign.accent.opacity(0.12) : Color.primary.opacity(0.04),
-            in: RoundedRectangle(cornerRadius: 8))
+        .modifier(SurfaceCard(selected: active))
     }
 
     private var claudeLogins: some View {
@@ -169,53 +173,79 @@ struct ClientConfigurationForm: View {
     @StateObject private var draft = ManualConfigurationDraft()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(client.displayName).font(.headline)
-            FormField(title: model.text("configuration_name")) {
-                TextField("My API", text: $draft.name)
-            }
-            if client != .claudeCode {
-                Picker("API", selection: $draft.format) {
-                    Text("Chat Completions").tag(UpstreamAPIFormat.chatCompletions)
-                    Text("Responses").tag(UpstreamAPIFormat.responses)
-                }
-            } else {
-                Text("Anthropic Messages").foregroundStyle(.secondary)
-            }
-            FormField(title: model.text("api_base_url")) {
-                TextField(
-                    client == .claudeCode ? "https://api.example.com" : "https://api.example.com/v1",
-                    text: $draft.domain)
-            }
-            FormField(title: model.text("api_key")) {
-                SecureField(model.text("api_key"), text: $draft.key)
-            }
-            HStack {
-                Button(model.text(draft.isFetching ? "fetching_models" : "fetch_models")) { draft.fetchModels() }
-                    .disabled(!draft.canFetch || draft.isFetching)
-                if !draft.models.isEmpty {
-                    Menu(model.text("available_models")) {
-                        ForEach(draft.models, id: \.self) { id in
-                            Button(id) { draft.selectedModel = id }
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(client.displayName).font(.headline)
+                    FieldGroup {
+                        FormField(title: model.text("configuration_name")) {
+                            TextField("My API", text: $draft.name)
+                        }
+                        Hairline()
+                        FormField(title: "API") {
+                            if client != .claudeCode {
+                                Picker("API", selection: $draft.format) {
+                                    Text("Chat Completions").tag(UpstreamAPIFormat.chatCompletions)
+                                    Text("Responses").tag(UpstreamAPIFormat.responses)
+                                }
+                                .labelsHidden()
+                            } else {
+                                Text("Anthropic Messages").foregroundStyle(.secondary)
+                            }
+                        }
+                        Hairline()
+                        FormField(title: model.text("api_base_url")) {
+                            TextField(
+                                client == .claudeCode ? "https://api.example.com" : "https://api.example.com/v1",
+                                text: $draft.domain)
+                        }
+                        Hairline()
+                        FormField(title: model.text("api_key")) {
+                            SecureField(model.text("api_key"), text: $draft.key)
                         }
                     }
+                    HStack {
+                        Button(model.text(draft.isFetching ? "fetching_models" : "fetch_models")) {
+                            draft.fetchModels()
+                        }
+                        .disabled(!draft.canFetch || draft.isFetching)
+                        if !draft.models.isEmpty {
+                            Menu(model.text("available_models")) {
+                                ForEach(draft.models, id: \.self) { id in
+                                    Button(id) { draft.selectedModel = id }
+                                }
+                            }
+                        }
+                    }
+                    if let error = draft.fetchError {
+                        Text(error.message(language: model.settings.language)).font(.caption).foregroundStyle(.red)
+                    }
+                    FieldGroup {
+                        FormField(title: model.text(client == .claudeCode ? "manual_model_id" : "model_id")) {
+                            TextField(model.text("model_id"), text: $draft.selectedModel)
+                        }
+                    }
+                    if !draft.isModelIDValid {
+                        Text(model.text("invalid_model_id")).font(.caption).foregroundStyle(.red)
+                    }
+                    Text(model.text("client_save_hint")).font(.caption).foregroundStyle(.secondary)
                 }
+                .padding(16)
+                .padding(.bottom, 16)
             }
-            if let error = draft.fetchError {
-                Text(error.message(language: model.settings.language)).font(.caption).foregroundStyle(.red)
+            .frame(height: 380)
+            Hairline()
+            HStack {
+                Spacer()
+                Button(model.text("cancel"), action: onBack)
+                Button(model.text("save_manual_configuration"), action: save)
+                    .buttonStyle(PrimaryActionStyle())
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!draft.canSave || (client != .claudeCode && draft.manualModelID == nil))
             }
-            FormField(title: model.text(client == .claudeCode ? "manual_model_id" : "model_id")) {
-                TextField(model.text("model_id"), text: $draft.selectedModel)
-            }
-            if !draft.isModelIDValid {
-                Text(model.text("invalid_model_id")).font(.caption).foregroundStyle(.red)
-            }
-            Text(model.text("client_save_hint")).font(.caption).foregroundStyle(.secondary)
-            Button(model.text("save_manual_configuration"), action: save)
-                .disabled(!draft.canSave || (client != .claudeCode && draft.manualModelID == nil))
+            .padding(16)
         }
         .textFieldStyle(.roundedBorder)
-        .padding(16)
         .onAppear {
             draft.format = editing?.format ?? .chatCompletions
             if let editing {
