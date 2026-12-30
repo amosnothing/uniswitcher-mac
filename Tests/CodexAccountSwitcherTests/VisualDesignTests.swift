@@ -8,6 +8,20 @@ import Testing
 /// Exercise real native controls and scroll containers, rather than a bitmap-only mockup.
 @MainActor
 struct VisualDesignTests {
+    @Test func compactChineseConfigurationLabels() {
+        let keys = [
+            "configuration_name", "api_base_url", "api_key", "manual_model_id", "upstream_format",
+            "connection_mode", "account_note",
+        ]
+        let titles = keys.map { L10n.string($0, language: .simplifiedChinese) }
+        #expect(titles == ["配置名称", "接口地址", "接口密钥", "默认模型", "接口格式", "连接模式", "账号备注"])
+        #expect(FormField<EmptyView>.labelWidth(for: .simplifiedChinese) == 64)
+        #expect(FormField<EmptyView>.labelWidth(for: .english) == 110)
+        #expect(FormField<EmptyView>.labelWidth(for: .italian) == 110)
+        #expect(L10n.string("optional_model_placeholder", language: .simplifiedChinese).contains("可选"))
+        #expect(!L10n.string("required_model_placeholder", language: .simplifiedChinese).contains("可选"))
+    }
+
     @Test(arguments: [AppLanguage.english, .simplifiedChinese, .italian], [ColorScheme.dark, .light])
     func nativePagesKeepTheirWidthAndFitTheScreen(language: AppLanguage, scheme: ColorScheme) async throws {
         _ = NSApplication.shared

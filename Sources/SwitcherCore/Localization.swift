@@ -8,10 +8,14 @@ public enum L10n {
     }
 
     public static func string(_ key: String, language: AppLanguage) -> String {
-        let resolved = language == .system
+        let resolved = resolvedLanguage(language)
+        return tables[resolved]?[key] ?? tables[.english]?[key] ?? key
+    }
+
+    public static func resolvedLanguage(_ language: AppLanguage) -> AppLanguage {
+        language == .system
             ? systemLanguage(for: Locale.preferredLanguages.first ?? Locale.autoupdatingCurrent.identifier)
             : language
-        return tables[resolved]?[key] ?? tables[.english]?[key] ?? key
     }
 
     public static func systemLanguage(for identifier: String) -> AppLanguage {
@@ -54,6 +58,9 @@ public enum L10n {
             "optional_model": "Model override · Optional",
             "automatic_routing_models": "Automatic routing fetches models and synchronizes them to Codex when selected; if fetching fails, your typed model ID is used instead. Direct mode connects Codex to the API without the local router.",
             "model_id": "Model ID",
+            "optional_model_placeholder": "Model ID",
+            "required_model_placeholder": "Model ID",
+            "note_placeholder": "Note (optional)",
             "model_selection_hint": "Optional. Leave blank to follow the request (routing) or keep the current model (direct). If this service has no model list, type the model ID yourself; saving then skips the model-list check.",
             "add_openrouter_configuration": "Add OpenRouter",
             "fetch_free_models": "Pick free models",
@@ -269,7 +276,7 @@ public enum L10n {
             "edit_manual_configuration": "编辑配置",
             "manual_edit_hint": "编辑只保存配置，不立即应用、不重启 Codex。之后选择此配置时应用设置并重启 Codex。",
 
-            "upstream_format": "上游接口格式",
+            "upstream_format": "接口格式",
             "chat_requires_routing": "Chat Completions 需要本地路由；此格式会关闭 Codex 内置联网搜索。",
             "start_routing": "开始路由",
             "return_to_direct": "回到直连",
@@ -286,7 +293,10 @@ public enum L10n {
             "choose_model": "不指定（路由跟随请求）",
             "optional_model": "指定模型 · 可选",
             "automatic_routing_models": "选择时自动获取并同步模型；拉取失败时改用手填的模型 ID。直连仅支持 Responses。",
-            "model_id": "模型 ID",
+            "model_id": "默认模型",
+            "optional_model_placeholder": "模型 ID（可选）",
+            "required_model_placeholder": "模型 ID",
+            "note_placeholder": "请输入备注（可选）",
             "model_selection_hint": "可选。留空时路由跟随请求、直连保留当前模型。该服务没有模型列表时，可直接手填模型 ID；保存时将不再检查模型列表。",
             "add_openrouter_configuration": "添加 OpenRouter 配置",
             "fetch_free_models": "一键选择 Free 模型",
@@ -295,7 +305,7 @@ public enum L10n {
             "select_all_models": "全选",
             "clear_models": "清空",
             "search_models": "搜索模型",
-            "manual_model_id": "默认模型 ID · 可选",
+            "manual_model_id": "默认模型",
             "manual_model_id_placeholder": "仅在服务没有模型列表时填写",
             "free_models_hint": "查询该密钥可用模型中所有以 :free 结尾的 ID；默认勾选 Google、Meta、OpenAI、DeepSeek、Qwen、英伟达（NVIDIA），勾选结果会保存为可用模型列表。",
             "no_free_models": "该密钥未返回可用的 Free 模型。",
@@ -312,9 +322,9 @@ public enum L10n {
             "models_http_status": "请求模型列表失败（HTTP %@），请检查服务状态和访问权限。",
 
             "add_manual_configuration": "手动添加配置",
-            "configuration_name": "配置名",
-            "api_base_url": "API 地址 / 域名",
-            "api_key": "API 密钥",
+            "configuration_name": "配置名称",
+            "api_base_url": "接口地址",
+            "api_key": "接口密钥",
             "save_manual_configuration": "保存配置",
             "manual_configuration_hint": "仅填写域名时使用 HTTPS 和 /v1；其他路径请填完整地址。保存不会切换；选择配置时应用设置并重启 Codex。",
             "manual_usage_unavailable": "API 密钥配置 · 不提供额度与订阅查询",
@@ -477,7 +487,7 @@ public enum L10n {
             "connection_direct": "直连（仅 Responses）",
             "direct_responses_hint": "直连要求上游兼容 Responses API；仅支持 Chat Completions 的域名必须使用自动路由。",
             "direct_responses_unavailable": "该域名没有可用的 /v1/responses 端点，无法直连。请将此配置改为自动路由后重试。",
-            "compatible_openai_sessions": "兼容 OpenAI 历史会话",
+            "compatible_openai_sessions": "兼容历史会话",
             "compatible_openai_sessions_hint": "可继续使用已有 OpenAI 会话。仅 Responses 生效，上游仍需支持原会话的模型和协议。",
             "manual_saved_select_to_apply": "已保存，请选择此配置以应用设置并重启 Codex。",
             "manual_switch_body": "切换配置将重启 Codex，正在运行的任务可能中断。",
@@ -520,6 +530,9 @@ public enum L10n {
             "optional_model": "Modello predefinito · Facoltativo",
             "automatic_routing_models": "Il routing automatico recupera e sincronizza i modelli alla selezione; se il recupero fallisce, viene usato l'ID modello inserito. La modalità diretta collega Codex direttamente all’API.",
             "model_id": "ID modello",
+            "optional_model_placeholder": "ID modello",
+            "required_model_placeholder": "ID modello",
+            "note_placeholder": "Nota (facoltativa)",
             "model_selection_hint": "Facoltativo. Se vuoto, il routing segue la richiesta e la modalità diretta conserva il modello corrente. Se il servizio non ha un elenco modelli, inserisci tu stesso l'ID modello; il salvataggio salterà il controllo dell'elenco.",
             "add_openrouter_configuration": "Aggiungi OpenRouter",
             "fetch_free_models": "Scegli modelli gratuiti",

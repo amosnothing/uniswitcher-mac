@@ -245,17 +245,17 @@ struct ManualConfigurationForm: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     FieldGroup {
-                        FormField(title: model.text("configuration_name")) {
+                        FormField(model: model, key: "configuration_name") {
                             TextField(model.text("configuration_name"), text: $draft.name)
                                 .accessibilityLabel(model.text("configuration_name"))
                         }
                         Hairline()
-                        FormField(title: model.text("api_base_url")) {
+                        FormField(model: model, key: "api_base_url") {
                             TextField(model.text("api_base_url"), text: $draft.domain)
                                 .accessibilityLabel(model.text("api_base_url"))
                         }
                         Hairline()
-                        FormField(title: model.text("api_key")) {
+                        FormField(model: model, key: "api_key") {
                             SecureField(model.text("api_key"), text: $draft.key)
                                 .accessibilityLabel(model.text("api_key"))
                         }
@@ -338,13 +338,13 @@ struct ManualConfigurationForm: View {
                         }
                     }
                     FieldGroup {
-                        FormField(title: model.text("manual_model_id")) {
-                            TextField(model.text("model_id"), text: $draft.selectedModel)
+                        FormField(model: model, key: "manual_model_id") {
+                            TextField(model.text("optional_model_placeholder"), text: $draft.selectedModel)
                                 .help(model.text("manual_model_id_placeholder"))
                                 .accessibilityLabel(model.text("manual_model_id"))
                         }
                         Hairline()
-                        FormField(title: model.text("upstream_format")) {
+                        FormField(model: model, key: "upstream_format") {
                             Picker(model.text("upstream_format"), selection: $draft.format) {
                                 Text("Responses").tag(UpstreamAPIFormat.responses)
                                 Text("Chat Completions").tag(UpstreamAPIFormat.chatCompletions)
@@ -353,7 +353,7 @@ struct ManualConfigurationForm: View {
                             .disabled(draft.isOpenRouterPreset)
                         }
                         Hairline()
-                        FormField(title: model.text("connection_mode")) {
+                        FormField(model: model, key: "connection_mode") {
                             Picker(model.text("connection_mode"), selection: $draft.connectionMode) {
                                 Text(model.text("connection_automatic_routing")).tag(ManualConnectionMode.routing)
                                 if draft.format == .responses {
@@ -368,14 +368,16 @@ struct ManualConfigurationForm: View {
                         }
                         if editingID != nil {
                             Hairline()
-                            FormField(title: model.text("account_note")) {
-                                TextField(model.text("account_note"), text: $draft.note)
+                            FormField(model: model, key: "account_note") {
+                                TextField(model.text("note_placeholder"), text: $draft.note)
                                     .accessibilityLabel(model.text("account_note"))
                             }
                         }
                         Hairline()
                         Toggle(model.text("compatible_openai_sessions"), isOn: $draft.compatibleOpenAISessions)
                             .toggleStyle(.checkbox)
+                            .help(model.text("compatible_openai_sessions_hint"))
+                            .accessibilityHint(model.text("compatible_openai_sessions_hint"))
                             .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                             .disabled(draft.format == .chatCompletions)
                     }

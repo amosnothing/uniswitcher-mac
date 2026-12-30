@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import SwitcherCore
 
 /// Shared presentation tokens. Native semantic colors preserve contrast in both appearances.
 enum SwitcherDesign {
@@ -125,14 +126,19 @@ struct QuietButtonStyle: ButtonStyle {
 }
 
 struct FormField<Content: View>: View {
-    let title: String
+    let model: AppModel
+    let key: String
     @ViewBuilder let content: () -> Content
+
+    static func labelWidth(for language: AppLanguage) -> CGFloat {
+        L10n.resolvedLanguage(language) == .simplifiedChinese ? 64 : 110
+    }
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title)
+            Text(model.text(key))
                 .foregroundStyle(.secondary)
-                .frame(width: 110, alignment: .leading)
+                .frame(width: Self.labelWidth(for: model.settings.language), alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
             content()
                 .frame(maxWidth: .infinity, alignment: .trailing)

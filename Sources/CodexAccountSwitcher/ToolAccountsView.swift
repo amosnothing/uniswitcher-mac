@@ -178,13 +178,13 @@ struct ClientConfigurationForm: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(client.displayName).font(.headline)
                     FieldGroup {
-                        FormField(title: model.text("configuration_name")) {
+                        FormField(model: model, key: "configuration_name") {
                             TextField("My API", text: $draft.name)
                         }
                         Hairline()
-                        FormField(title: "API") {
+                        FormField(model: model, key: "upstream_format") {
                             if client != .claudeCode {
-                                Picker("API", selection: $draft.format) {
+                                Picker(model.text("upstream_format"), selection: $draft.format) {
                                     Text("Chat Completions").tag(UpstreamAPIFormat.chatCompletions)
                                     Text("Responses").tag(UpstreamAPIFormat.responses)
                                 }
@@ -194,13 +194,13 @@ struct ClientConfigurationForm: View {
                             }
                         }
                         Hairline()
-                        FormField(title: model.text("api_base_url")) {
+                        FormField(model: model, key: "api_base_url") {
                             TextField(
                                 client == .claudeCode ? "https://api.example.com" : "https://api.example.com/v1",
                                 text: $draft.domain)
                         }
                         Hairline()
-                        FormField(title: model.text("api_key")) {
+                        FormField(model: model, key: "api_key") {
                             SecureField(model.text("api_key"), text: $draft.key)
                         }
                     }
@@ -221,8 +221,11 @@ struct ClientConfigurationForm: View {
                         Text(error.message(language: model.settings.language)).font(.caption).foregroundStyle(.red)
                     }
                     FieldGroup {
-                        FormField(title: model.text(client == .claudeCode ? "manual_model_id" : "model_id")) {
-                            TextField(model.text("model_id"), text: $draft.selectedModel)
+                        FormField(model: model, key: client == .claudeCode ? "manual_model_id" : "model_id") {
+                            TextField(
+                                model.text(
+                                    client == .claudeCode ? "optional_model_placeholder" : "required_model_placeholder"),
+                                text: $draft.selectedModel)
                         }
                     }
                     if !draft.isModelIDValid {
