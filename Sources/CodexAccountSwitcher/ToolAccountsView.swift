@@ -197,25 +197,30 @@ struct ClientConfigurationForm: View {
                         FormField(model: model, key: "api_base_url") {
                             TextField(
                                 client == .claudeCode ? "https://api.example.com" : "https://api.example.com/v1",
-                                text: $draft.domain)
+                                text: $draft.domain
+                            )
+                            .modifier(APIFieldStyle())
                         }
                         Hairline()
                         FormField(model: model, key: "api_key") {
                             SecureField(model.text("api_key"), text: $draft.key)
+                                .modifier(APIFieldStyle())
                         }
-                    }
-                    HStack {
-                        Button(model.text(draft.isFetching ? "fetching_models" : "fetch_models")) {
-                            draft.fetchModels()
-                        }
-                        .disabled(!draft.canFetch || draft.isFetching)
-                        if !draft.models.isEmpty {
-                            Menu(model.text("available_models")) {
-                                ForEach(draft.models, id: \.self) { id in
-                                    Button(id) { draft.selectedModel = id }
+                        Hairline()
+                        HStack {
+                            Button(model.text(draft.isFetching ? "fetching_models" : "fetch_models")) {
+                                draft.fetchModels()
+                            }
+                            .disabled(!draft.canFetch || draft.isFetching)
+                            if !draft.models.isEmpty {
+                                Menu(model.text("available_models")) {
+                                    ForEach(draft.models, id: \.self) { id in
+                                        Button(id) { draft.selectedModel = id }
+                                    }
                                 }
                             }
                         }
+                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .trailing)
                     }
                     if let error = draft.fetchError {
                         Text(error.message(language: model.settings.language)).font(.caption).foregroundStyle(.red)
@@ -242,12 +247,14 @@ struct ClientConfigurationForm: View {
                 Spacer()
                 Button(model.text("cancel"), action: onBack)
                 Button(model.text("save_manual_configuration"), action: save)
-                    .buttonStyle(PrimaryActionStyle())
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!draft.canSave || (client != .claudeCode && draft.manualModelID == nil))
             }
             .padding(16)
         }
+        .tint(nil)
+        .accentColor(nil)
         .textFieldStyle(.roundedBorder)
         .onAppear {
             draft.format = editing?.format ?? .chatCompletions

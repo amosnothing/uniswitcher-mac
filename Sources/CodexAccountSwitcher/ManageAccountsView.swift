@@ -548,6 +548,7 @@ struct ScrollableListOverlay<Content: View>: View {
                     }
                 )
         }
+        .scrollIndicators(.hidden)
         .background(
             GeometryReader { geo in
                 Color.clear.preference(

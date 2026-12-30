@@ -8,6 +8,32 @@ import Testing
 /// Exercise real native controls and scroll containers, rather than a bitmap-only mockup.
 @MainActor
 struct VisualDesignTests {
+    @Test func scrollingAccountsKeepFullViewportWidth() throws {
+        _ = NSApplication.shared
+        let host = NSHostingView(
+            rootView: ScrollableListOverlay {
+                Color.clear.frame(height: 600)
+            }
+            .frame(width: SwitcherDesign.width, height: 200))
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: host.fittingSize),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+
+        func scrollView(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
+        }
+        let scroll = try #require(scrollView(in: host))
+        #expect(scroll.contentSize.width == SwitcherDesign.width)
+        #expect(scroll.contentView.documentRect.height > scroll.contentSize.height)
+        #expect(!scroll.hasVerticalScroller || scroll.scrollerStyle == .overlay)
+    }
+
     @Test func compactChineseConfigurationLabels() {
         let keys = [
             "configuration_name", "api_base_url", "api_key", "manual_model_id", "upstream_format",
@@ -63,8 +89,8 @@ struct VisualDesignTests {
         let updater = AppUpdater()
         let draft = ManualConfigurationDraft(client: VisualModels())
         draft.name = "API Workspace"
-        draft.domain = "https://api.example.test/v1"
-        draft.key = "visual-fixture-only"
+        draft.domain = "https://" + String(repeating: "long.", count: 12) + "api.example.test/v1"
+        draft.key = String(repeating: "visual-fixture-only", count: 4)
         await draft.fetchModels()?.value
         #expect(draft.canSave && draft.selectedModel.isEmpty)
         var pages: [(String, AnyView)] = [

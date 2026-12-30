@@ -252,15 +252,16 @@ struct ManualConfigurationForm: View {
                         Hairline()
                         FormField(model: model, key: "api_base_url") {
                             TextField(model.text("api_base_url"), text: $draft.domain)
+                                .modifier(APIFieldStyle())
                                 .accessibilityLabel(model.text("api_base_url"))
                         }
                         Hairline()
                         FormField(model: model, key: "api_key") {
                             SecureField(model.text("api_key"), text: $draft.key)
+                                .modifier(APIFieldStyle())
                                 .accessibilityLabel(model.text("api_key"))
                         }
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
+                        Hairline()
                         HStack(spacing: 6) {
                             Button {
                                 Task { await draft.fetchModels()?.value }
@@ -283,6 +284,9 @@ struct ManualConfigurationForm: View {
                             }
                         }
                         .controlSize(.small)
+                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .trailing)
+                    }
+                    Group {
                         if !draft.models.isEmpty {
                             HStack {
                                 Button(model.text("select_all_models")) { draft.selectAllModels() }
@@ -428,7 +432,7 @@ struct ManualConfigurationForm: View {
                         }
                     }
                 }
-                .buttonStyle(PrimaryActionStyle())
+                .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!draft.canSave || isLoading || loadFailed)
             }
@@ -436,8 +440,8 @@ struct ManualConfigurationForm: View {
             .background(.regularMaterial)
         }
         .font(SwitcherDesign.body)
-        .tint(SwitcherDesign.accent)
-        .accentColor(SwitcherDesign.accent)
+        .tint(nil)
+        .accentColor(nil)
         .textFieldStyle(.roundedBorder)
         .disabled(model.isMutating || model.isRoutingBusy || isLoading)
         .overlay { if isLoading { ProgressView() } }

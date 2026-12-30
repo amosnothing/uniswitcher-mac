@@ -35,11 +35,11 @@ struct SurfaceCard: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let opacity = scheme == .dark ? (selected ? 0.17 : 0.07) : (selected ? 0.96 : 0.52)
+        let opacity = scheme == .dark ? (selected ? 0.20 : 0.07) : (selected ? 1 : 0.52)
         content.background {
             RoundedRectangle(cornerRadius: SwitcherDesign.radius)
                 .fill(.white.opacity(min(1, opacity + (hovering ? 0.11 : 0))))
-                .shadow(color: .black.opacity(selected ? 0.09 : 0.04), radius: 3, y: 1)
+                .shadow(color: .black.opacity(selected ? 0.06 : 0.04), radius: selected ? 2 : 3, y: 1)
         }
     }
 }
@@ -89,19 +89,24 @@ struct Hairline: View {
     }
 }
 
-struct PrimaryActionStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
+struct APIFieldStyle: ViewModifier {
+    @FocusState private var focused: Bool
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(enabled ? SwitcherDesign.canvas : Color.secondary)
-            .padding(.horizontal, 12)
-            .frame(height: 28)
-            .background(
-                enabled ? SwitcherDesign.accent : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7)
-            )
-            .opacity(configuration.isPressed ? 0.8 : 1)
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .focused($focused)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 24)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 5))
+            .overlay {
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(
+                        focused ? Color(nsColor: .keyboardFocusIndicatorColor) : SwitcherDesign.border,
+                        lineWidth: focused ? 2 : 1
+                    )
+                    .allowsHitTesting(false)
+            }
     }
 }
 

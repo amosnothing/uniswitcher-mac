@@ -4,6 +4,12 @@ import SwitcherCore
 
 struct ClientIcon: View {
     let client: SwitcherClientTool
+    var isShortcut = false
+
+    private static let shortcutImages = Dictionary(
+        uniqueKeysWithValues: SwitcherClientTool.allCases.compactMap { client in
+            bundledIcon(for: client).map { (client, $0) }
+        })
 
     // Resolve once per launch so account refreshes don't query Launch Services.
     private static let images: [SwitcherClientTool: NSImage] = Dictionary(
@@ -15,7 +21,7 @@ struct ClientIcon: View {
             {
                 return (client, workspace.icon(forFile: url.path))
             }
-            return bundledIcon(for: client).map { (client, $0) }
+            return shortcutImages[client].map { (client, $0) }
         })
 
     // ChatGPT can register under com.openai.codex, but has a different product icon.
@@ -39,7 +45,7 @@ struct ClientIcon: View {
 
     var body: some View {
         Group {
-            if let image = Self.images[client] {
+            if let image = isShortcut ? Self.shortcutImages[client] : Self.images[client] {
                 Image(nsImage: image)
                     .renderingMode(.original)
                     .resizable()
@@ -48,8 +54,24 @@ struct ClientIcon: View {
                 Text(client.displayName).font(.caption2).minimumScaleFactor(0.5)
             }
         }
-        .frame(width: 26, height: 26)
+        .frame(width: isShortcut ? 20 : 26, height: isShortcut ? 20 : 26)
         .accessibilityHidden(true)
+    }
+}
+
+private struct ClientShortcutStyle: ButtonStyle {
+    @ViewState private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(width: 28, height: 28)
+            .background {
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(.quaternary)
+                    .opacity(hovering || configuration.isPressed ? 1 : 0)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 7))
+            .onHover { hovering = $0 }
     }
 }
 
@@ -92,9 +114,9 @@ struct ClientToolPicker: View {
                 Button {
                     model.selectedClientTool = client
                 } label: {
-                    ClientIcon(client: client).padding(5)
+                    ClientIcon(client: client, isShortcut: true)
                 }
-                .buttonStyle(QuietButtonStyle())
+                .buttonStyle(ClientShortcutStyle())
                 .accessibilityLabel(client.displayName)
                 .help(client.displayName)
             }
